@@ -274,6 +274,25 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         certificate, so they are an index into the anchor set and never the decision. Tradeoff: two
         anchors that are the same authority with a re-issued root are two different anchors here,
         and a caller rotating a root must supply both during the overlap.
+    A critical extension we do not understand refuses the certificate = decision:
+      id: a2se7y
+      why: >
+        Every certificate in the path is refused if it marks critical an extension outside
+        {keyUsage, basicConstraints, extendedKeyUsage} — the three this repo actually reads. RFC 5280
+        §4.2 makes that a MUST for any certificate-using system, and it is a MUST with a plain
+        meaning: a critical extension is one whose issuer says a relying party must understand it to
+        use the certificate safely, so ignoring it is ignoring a constraint the issuer meant to bind
+        us. Multipaz's chain validation does not do this, which is the sharpest available example of
+        why @lggyhp draws the dependency line under the verdict — we delegate path mechanics
+        precisely because its refusals are not ours to enumerate, and here is one it does not make.
+        isomdl does. Adopted on RFC 5280 rather than on Annex B, which matters: unlike the profile
+        questions parked at tick 47qf, the source here is one we can read, so this is not a rule
+        taken second-hand. Over-strictness was the risk and it was measured before the rule was
+        written rather than after: across the 21 IACAs in the archived AAMVA trust list, the three
+        certificates of the VICAL's own signing chain, and ISO's Annex D document signer, every
+        critical set observed is a subset of those three OIDs. Tradeoff: an issuer that marks
+        something else critical is refused, which is the correct outcome and will read as our bug
+        the first time it happens, so the refusal names the OID.
     We enforce the profile constraints two sources agree on, and no more = decision:
       id: 26tgnu
       why: >
@@ -306,6 +325,22 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         arises only when an issuer uses a non-preferred CBOR length encoding. Tradeoff: if a real
         issuer ever does, we refuse a credential that is arguably valid, and the fix is the
         machinery we declined to build.
+    A declared revocation mechanism is reported and not consulted = decision:
+      id: mra4yp
+      why: >
+        Where a security object carries the second edition's `status` member, the verdict records
+        which mechanism it names and states plainly that nothing was checked. It is not fetched.
+        Fetching a status list would put a network call inside a synchronous verifier, make every
+        verification depend on someone else's uptime, and — the reason that actually decides it —
+        tell the list's host that this credential was just presented, which is a disclosure the
+        holder did not agree to and the correlation hazard the interop programme already gates on.
+        But *reporting* it is cheap and different in kind. Without it the record cannot distinguish
+        "there is nothing to check" from "there is something and I did not check it", which is the
+        not-checked-versus-nothing-to-check distinction the record already draws for device
+        authentication, and the one @r2p4g3 draws for withheld elements. A malformed `status` is
+        recorded as unreadable rather than refusing the credential, following Multipaz: this is a
+        second-edition field, and a first-edition verifier that rejected a credential for carrying
+        something newer than itself would be refusing the future.
     A wallet's own account of what it could not return is reported, never acted on = decision:
       id: gysltj
       why: >
