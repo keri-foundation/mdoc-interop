@@ -114,6 +114,36 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    An element's digest covers its wrapper, and we prove we can reproduce it = decision:
+      id: hqkuhi
+      why: >
+        The digest in `valueDigests` is taken over the whole `#6.24(bstr .cbor IssuerSignedItem)` —
+        tag, length header and all — not over the byte string's content. Established empirically
+        against the Annex D vector on 2026-08-28 rather than read off a specification we do not
+        own: SHA-256 over the tagged encoding reproduces `valueDigests` exactly and SHA-256 over
+        the content does not, for every disclosed element. Getting it the other way round yields a
+        verifier that rejects every real credential while passing its own round-trip tests.
+        Multipaz's decoder hands back a parsed item rather than the byte range it came from, so the
+        wrapper is re-encoded from the retained content, and — because @zx4iht forbids trusting a
+        re-encoding — the decoder then requires the re-encoded bytes to appear verbatim in the
+        response before anything digests them. An element that fails that check is refused rather
+        than guessed at. Chose refusal over the alternative of carrying byte ranges out of a custom
+        scanner and correlating them with decoded items, which is more machinery for a case that
+        arises only when an issuer uses a non-preferred CBOR length encoding. Tradeoff: if a real
+        issuer ever does, we refuse a credential that is arguably valid, and the fix is the
+        machinery we declined to build.
+    Withheld is not absent, and the verdict must be able to tell them apart = constraint:
+      id: r2p4g3
+      why: >
+        An element the holder chose not to disclose and an element the issuer never attested are
+        different facts, and a relying party that blurs them is attesting to something it did not
+        check. So the result of digest verification is three numbers that must account for every
+        attested element — verified, withheld, and unaccounted-for — rather than a boolean. A
+        disclosed element with no digest behind it is a refusal, not an omission: it is content
+        arriving under an issuer's signature that the issuer never committed to. Chose making the
+        count total over reporting only what verified, because "six elements verified" is true of
+        both a credential attesting six and one attesting seventeen, and only one of those is what
+        a relying party thinks it is being told.
     Verification is suspend, because the primitives are = decision:
       id: 2aimcr
       why: >
