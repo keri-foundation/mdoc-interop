@@ -61,7 +61,28 @@ object MdocDecoder {
         }
 
         // 4. Meaning.
-        return readResponse(root)
+        val response = readResponse(root)
+
+        // 5. Prove the wrapper bytes we will later digest are the issuer's, not our re-encoding of
+        //    them (@hqkuhi). Multipaz returns a parsed item rather than the range it came from, so
+        //    the only honest way to hold "these are the signed bytes" is to find them in the input.
+        //
+        //    The search runs over ISO-8859-1 strings rather than a hand-rolled byte scan: that
+        //    charset maps every byte to exactly one character and back, so the comparison is
+        //    byte-for-byte, and `String.contains` is a primitive that has been right for decades.
+        val haystack = String(bytes, Charsets.ISO_8859_1)
+        for (document in response.documents) {
+            for (items in document.issuerSigned.nameSpaces.values) {
+                for (item in items) {
+                    if (!haystack.contains(String(item.encodedBytes, Charsets.ISO_8859_1))) {
+                        throw MdocCodes.ITEM_ENCODING_UNREPRODUCIBLE(
+                            "element" to item.elementIdentifier,
+                        )
+                    }
+                }
+            }
+        }
+        return response
     }
 
     private fun readResponse(root: DataItem): DecodedResponse {
@@ -120,10 +141,12 @@ object MdocDecoder {
         if (item.tagNumber != CBOR_TAG_ENCODED) {
             malformed("an element carries tag ${item.tagNumber} rather than 24")
         }
-        val encoded = item.taggedItem.asBstrOrNull()
+        val content = item.taggedItem.asBstrOrNull()
             ?: malformed("an element's tagged content is not a byte string")
+        // The digest covers the wrapper, so the wrapper is what is retained (@hqkuhi).
+        val encoded = Cbor.encode(Tagged(CBOR_TAG_ENCODED, Bstr(content)))
         val inner = try {
-            Cbor.decode(encoded)
+            Cbor.decode(content)
         } catch (e: IllegalArgumentException) {
             malformed("an element's content is not CBOR")
         }

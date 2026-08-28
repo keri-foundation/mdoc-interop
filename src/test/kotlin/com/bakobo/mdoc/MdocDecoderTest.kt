@@ -174,6 +174,34 @@ class MdocDecoderTest {
         assertEquals("e.party.mdoc.device-status.f", e.error.code)
     }
 
+    @Test
+    fun `an element encoded non-preferably is refused, because its digest could not be checked`() {
+        // The digest is over the wrapper's bytes (@hqkuhi), and Multipaz hands back a parsed item
+        // rather than the range it came from, so the wrapper is re-encoded and then required to
+        // appear verbatim in the input (@zx4iht). This response widens one element's byte-string
+        // length header from one byte to two -- still valid CBOR, no longer the preferred encoding,
+        // and no longer something we can reproduce. Refusing is the fail-closed answer: the issuer
+        // signed those bytes, and we cannot digest bytes we cannot reconstruct.
+        val original = Build.response()
+        val widened = widenFirstElementLength(original)
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(widened) }
+        assertEquals("e.input.format.mdoc.item-encoding.f", e.error.code)
+        assertTrue(e.message!!.contains("family_name"))
+    }
+
+    /** Rewrites the first `#6.24(bstr)` header from `58 LL` to `59 00 LL`. */
+    private fun widenFirstElementLength(bytes: ByteArray): ByteArray {
+        for (i in 0 until bytes.size - 3) {
+            val isTag24 = bytes[i] == 0xD8.toByte() && bytes[i + 1] == 0x18.toByte()
+            if (isTag24 && bytes[i + 2] == 0x58.toByte()) {
+                return bytes.copyOfRange(0, i + 2) +
+                    byteArrayOf(0x59, 0x00, bytes[i + 3]) +
+                    bytes.copyOfRange(i + 4, bytes.size)
+            }
+        }
+        throw AssertionError("the fixture holds no one-byte-length tagged element to widen")
+    }
+
     // ---------- the bounds are the caller's to tighten, not to remove ----------
 
     @Test

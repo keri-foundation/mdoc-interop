@@ -34,8 +34,12 @@ class IssuerSigned internal constructor(
 /**
  * One disclosed element.
  *
- * [encodedBytes] is the content of the `#6.24(bstr .cbor …)` wrapper exactly as it arrived — the
- * bytes the issuer digested. It is not derived from the fields beside it and must never be.
+ * [encodedBytes] is the **whole** `#6.24(bstr .cbor …)` wrapper — tag, length header and content.
+ * That is what the issuer digested, established by measurement against the Annex D vector rather
+ * than assumed (`this.i` @hqkuhi); a digest over the content alone matches nothing.
+ *
+ * The decoder has already required these bytes to appear verbatim in the response, so they are the
+ * issuer's encoding and not our serializer's opinion of it (@zx4iht).
  */
 class IssuerSignedItem internal constructor(
     val digestId: Long,
