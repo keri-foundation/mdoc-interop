@@ -114,6 +114,41 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    Verification is suspend, because the primitives are = decision:
+      id: 2aimcr
+      why: >
+        Every entry point that touches crypto is a `suspend` function, because Multipaz's whole
+        Crypto surface is — `checkSignature`, `digest`, `mac`, `keyAgreement` all take a
+        continuation. Chose to let that reach the public API rather than hide it behind
+        `runBlocking` inside the library, because a library that blocks a caller's thread without
+        saying so is the kind of cost-shifting this estate refuses, and because the alternative
+        crypto source — using the JDK's own `Signature` and `MessageDigest` to stay
+        non-suspend — would mean converting COSE's raw r||s signatures to DER ourselves, which is
+        hand-written ASN.1 in the one place a bug is silent. Tradeoff accepted: the CLI wraps the
+        whole verification in one `runBlocking` at the process boundary, which is where blocking
+        is honest, and a future in-process JVM consumer inherits coroutines from us.
+    Nothing inside the signature is read before the signature verifies = constraint:
+      id: lhzg44
+      why: >
+        The Mobile Security Object arrives inside the COSE_Sign1 payload, so the check order is:
+        take the payload as bytes, verify the signature over it, and only then parse what it says.
+        Chose that over the cheaper order — parse the MSO, then verify — even though parsing first
+        would give better error messages on a corrupt credential, because a verifier that reads an
+        attacker's structure before authenticating it has made every subsequent parser bug
+        reachable by an unauthenticated party. The cost is real and accepted: a malformed MSO under
+        a bad signature is reported as a signature failure, which is the less informative of the
+        two true statements.
+    Verifying under the certificate the response supplied is not trust = constraint:
+      id: omrpvk
+      why: >
+        M2 verifies the issuer signature under the public key in the leaf of the response's own
+        `x5chain`, which establishes only that the response is internally consistent — anyone can
+        mint a certificate and sign with it. Recorded as a constraint rather than left implicit
+        because it is the single easiest thing here to mistake for a verdict, and because the
+        Annex D vector cannot close the gap: it ships a document signer issued by `CN=utopia iaca`
+        and no root above it, so chain-to-anchor has no known answer to be tested against and
+        arrives at M4 on a locally minted chain. Until then the evidence record must say which of
+        the two it has, and never imply the other.
     Correctness is proved against the standard, not against ourselves = decision:
       id: a7dett
       why: >
