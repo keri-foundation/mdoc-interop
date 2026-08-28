@@ -198,6 +198,116 @@ object MdocCodes {
         hint = "Either the value or its salt was altered after the issuer signed the credential.",
     )
 
+    // ---------- the trust anchors, and the chain to them (M4) ----------
+
+    val NO_TRUST_ANCHORS = ErrorCode(
+        "e.self.config.anchors.f",
+        title = "I was given no trust anchors, so I could not have trusted anything.",
+        detail = "No IACA certificates were supplied, so every signer would be refused.",
+        hint = "An empty anchor set and a deliberate refusal are the same verdict for opposite reasons.",
+    )
+
+    val TOO_MANY_TRUST_ANCHORS = ErrorCode(
+        "e.input.range.mdoc.anchors.f",
+        title = "More trust anchors were supplied than I will read.",
+        detail = "The anchor set holds {actual} certificates and I stop at {limit}.",
+        args = listOf("actual", "limit"),
+        hint = "A real jurisdiction list is dozens of certificates, not thousands.",
+    )
+
+    val TRUST_ANCHOR_TOO_LARGE = ErrorCode(
+        "e.input.range.mdoc.anchor-size.f",
+        title = "A trust anchor is larger than a certificate should be.",
+        detail = "The anchor at position {index} is longer than {limit} bytes.",
+        args = listOf("index", "limit"),
+        hint = "A DER certificate is one to two kilobytes.",
+    )
+
+    val TRUST_ANCHOR_UNREADABLE = ErrorCode(
+        "e.input.format.mdoc.anchor.f",
+        title = "A trust anchor cannot be read as a certificate.",
+        detail = "The anchor at position {index} is not DER I can parse.",
+        args = listOf("index"),
+        hint = "Anchors are DER, not PEM; strip the armour before supplying them.",
+    )
+
+    val CHAIN_UNREADABLE = ErrorCode(
+        "e.input.format.mdoc.chain.f",
+        title = "A certificate above the document signer cannot be read.",
+        detail = "An entry in x5chain past the first is not a certificate I can parse.",
+        hint = "Every entry in x5chain is one DER certificate.",
+    )
+
+    val SIGNER_UNTRUSTED = ErrorCode(
+        "e.party.signer.untrusted.f",
+        title = "The signer's chain does not reach any anchor I was given.",
+        detail = "The chain ends at a certificate issued by {issuer}, which is not among my anchors.",
+        args = listOf("issuer"),
+        hint = "The signature is fine; this is a decision about whose signatures count.",
+    )
+
+    val SIGNER_NOT_A_DOCUMENT_SIGNER = ErrorCode(
+        "e.rule.mdoc.signer.eku.f",
+        title = "The signing certificate is not marked as a document signer.",
+        detail = "The certificate {subject} does not carry the extended key usage 1.0.18013.5.1.2.",
+        args = listOf("subject"),
+        hint = "A certificate that may sign anything is not a certificate that may sign an mdoc.",
+    )
+
+    val SIGNER_LIFETIME_TOO_LONG = ErrorCode(
+        "e.rule.mdoc.signer.validity.f",
+        title = "The signing certificate is valid for longer than a document signer may be.",
+        detail = "The certificate {subject} is valid for {days} days, and the ceiling is {limit}.",
+        args = listOf("subject", "days", "limit"),
+        hint = "A short-lived signer is how a compromise stops mattering; this one is not short-lived.",
+    )
+
+    val ANCHOR_LIFETIME_TOO_LONG = ErrorCode(
+        "e.rule.mdoc.anchor.validity.f",
+        title = "A trust anchor is valid for longer than an issuing authority may be.",
+        detail = "The anchor {subject} is valid for {days} days, and the ceiling is {limit}.",
+        args = listOf("subject", "days", "limit"),
+        hint = "This is a property of the anchor you supplied, not of the credential.",
+    )
+
+    val CHAIN_EXPIRED = ErrorCode(
+        "e.proof.chain.expired.f",
+        title = "A certificate in the signer's chain had expired.",
+        detail = "At {at}, a certificate in the path was past its validity window.",
+        args = listOf("at"),
+        hint = "If you meant to judge this against a different moment, say which.",
+    )
+
+    val CHAIN_NOT_YET_VALID = ErrorCode(
+        "e.proof.chain.not-yet-valid.f",
+        title = "A certificate in the signer's chain was not yet valid.",
+        detail = "At {at}, a certificate in the path had not begun its validity window.",
+        args = listOf("at"),
+        hint = "If you meant to judge this against a different moment, say which.",
+    )
+
+    val CHAIN_SIGNATURE_INVALID = ErrorCode(
+        "e.proof.chain.sig.f",
+        title = "A certificate in the signer's chain was not signed by the one above it.",
+        detail = "A signature in the certificate path does not verify.",
+        hint = "This is not a configuration problem; something in the path was forged or corrupted.",
+    )
+
+    val CHAIN_BROKEN = ErrorCode(
+        "e.proof.chain.name.f",
+        title = "The signer's chain does not link up.",
+        detail = "A certificate in the path names an issuer that the next certificate is not.",
+        hint = "The certificates supplied may be in the wrong order, or one may be missing.",
+    )
+
+    val CHAIN_KEY_USAGE = ErrorCode(
+        "e.proof.chain.authority.f",
+        title = "A certificate in the signer's chain was not entitled to issue the one below it.",
+        detail = "The path is not valid: {reason}.",
+        args = listOf("reason"),
+        hint = "A certificate that is not a certificate authority cannot vouch for another.",
+    )
+
     /** Every code above. The suite asserts this is complete, legal, and collision-free. */
     val all: List<ErrorCode> = listOf(
         RESPONSE_MISSING,
@@ -222,5 +332,19 @@ object MdocCodes {
         NAMESPACE_UNCOMMITTED,
         ELEMENT_UNCOMMITTED,
         ELEMENT_DIGEST_MISMATCH,
+        NO_TRUST_ANCHORS,
+        TOO_MANY_TRUST_ANCHORS,
+        TRUST_ANCHOR_TOO_LARGE,
+        TRUST_ANCHOR_UNREADABLE,
+        CHAIN_UNREADABLE,
+        SIGNER_UNTRUSTED,
+        SIGNER_NOT_A_DOCUMENT_SIGNER,
+        SIGNER_LIFETIME_TOO_LONG,
+        ANCHOR_LIFETIME_TOO_LONG,
+        CHAIN_EXPIRED,
+        CHAIN_NOT_YET_VALID,
+        CHAIN_SIGNATURE_INVALID,
+        CHAIN_BROKEN,
+        CHAIN_KEY_USAGE,
     )
 }

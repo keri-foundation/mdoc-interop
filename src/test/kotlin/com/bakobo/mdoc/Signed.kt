@@ -86,6 +86,7 @@ internal object Signed {
         notAfter: Instant = notBefore.plus(kotlin.time.Duration.parse("365d")),
         eku: String? = DOCUMENT_SIGNER_EKU,
         serial: Long = 2,
+        rawEkuExtension: ByteArray? = null,
     ): X509Cert {
         var builder = X509Cert.Builder(
             subject.publicKey,
@@ -99,7 +100,11 @@ internal object Signed {
             .includeSubjectKeyIdentifier(true)
             .setAuthorityKeyIdentifierToCertificate(issuerCert)
             .setKeyUsage(setOf(X509KeyUsage.DIGITAL_SIGNATURE))
-        if (eku != null) builder = builder.addExtension(EKU_OID, true, ekuExtension(eku))
+        if (rawEkuExtension != null) {
+            builder = builder.addExtension(EKU_OID, true, rawEkuExtension)
+        } else if (eku != null) {
+            builder = builder.addExtension(EKU_OID, true, ekuExtension(eku))
+        }
         return builder.build()
     }
 
