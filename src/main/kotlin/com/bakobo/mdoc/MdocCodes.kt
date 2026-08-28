@@ -308,6 +308,37 @@ object MdocCodes {
         hint = "A certificate that is not a certificate authority cannot vouch for another.",
     )
 
+    // ---------- the moment it was judged against (M5) ----------
+
+    /**
+     * Expiry is the artifact's condition rather than a verification failure -- the signature still
+     * verifies, the digests still match, and nothing was forged. Same reasoning `error-codes.md`
+     * gives for putting registry revocation under `state` rather than `proof`.
+     */
+    val CREDENTIAL_EXPIRED = ErrorCode(
+        "e.state.expired.mdoc.f",
+        title = "The credential had expired at the moment you asked about.",
+        detail = "The credential was valid until {until}, and you asked about {at}.",
+        args = listOf("until", "at"),
+        hint = "Nothing is wrong with the credential; it is simply no longer in force.",
+    )
+
+    val CREDENTIAL_NOT_YET_VALID = ErrorCode(
+        "e.state.not-yet-valid.mdoc.f",
+        title = "The credential was not yet in force at the moment you asked about.",
+        detail = "The credential is valid from {from}, and you asked about {at}.",
+        args = listOf("from", "at"),
+        hint = "Check the moment you asked about before checking the credential.",
+    )
+
+    val SIGNED_OUTSIDE_CERTIFICATE = ErrorCode(
+        "e.proof.mso.signed-at.f",
+        title = "The issuer signed at a moment its certificate did not cover.",
+        detail = "The security object says it was signed at {signed}, outside the window of {subject}.",
+        args = listOf("signed", "subject"),
+        hint = "Either the signing time was back-dated, or the key signed after its certificate lapsed.",
+    )
+
     /** Every code above. The suite asserts this is complete, legal, and collision-free. */
     val all: List<ErrorCode> = listOf(
         RESPONSE_MISSING,
@@ -346,5 +377,8 @@ object MdocCodes {
         CHAIN_SIGNATURE_INVALID,
         CHAIN_BROKEN,
         CHAIN_KEY_USAGE,
+        CREDENTIAL_EXPIRED,
+        CREDENTIAL_NOT_YET_VALID,
+        SIGNED_OUTSIDE_CERTIFICATE,
     )
 }
