@@ -222,6 +222,26 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         not meant to. It moves that from something nobody notices to something written down.
         Tradeoff: every call site is one argument longer, forever, including the ones that only
         ever want the present moment.
+    An anchor is found by key identifier, and a name is only the fallback = decision:
+      id: 7hthtc
+      why: >
+        Candidate anchors are selected by matching the top certificate's authority key identifier
+        against an anchor's subject key identifier, and the distinguished-name match @s34u7x
+        describes is what happens only when the certificate carries no authority key identifier at
+        all. Two independent implementations already do this — Multipaz's
+        TrustManagerUtil.findCaCertificate and isomdl's key_identifier_check, the latter citing
+        Annex B — which is the two-source bar @26tgnu sets, and the real data supports it: ISO's own
+        Annex D document signer carries both identifiers, all 21 IACAs in the AAMVA trust list carry
+        a subject key identifier, and the VICAL format publishes `ski` as a member of every entry.
+        What this is *not* is a security fix, and saying so matters because the finding arrived
+        framed as one. A wrongly-selected anchor was never accepted: full path validation runs for
+        every candidate, so a name collision cost a failed signature check and a misleading code
+        rather than a false verdict. The gain is precision and diagnostics. Because the gain is that
+        rather than safety, the name match is kept as a fallback instead of being removed: an issuer
+        whose certificate omits the identifier, or stamps one that matches nothing, is still
+        verified on its signature rather than refused on its metadata. Over-strictness is the error
+        with no cheap way to discover it (@26tgnu), and there is no compensating risk here to trade
+        against.
     A self-signed top reaches an anchor only by being one, byte for byte = decision:
       id: s34u7x
       why: >
