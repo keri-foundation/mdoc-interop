@@ -1,36 +1,3 @@
-## Starting a repo from this template
-
-*This section documents bootstrapping a **new** repo from `bakobo/template`. Once your repo is set
-up, delete this section — like the Testing/CI/README stanzas below, it is self-removing.* Two ways
-to start; both end at the same per-clone setup.
-
-**A. Canonical — GitHub template (preferred).** Create the repo straight from the template so the
-scaffolding arrives automatically:
-
-```sh
-gh repo create bakobo/<name> --template bakobo/template --private
-```
-
-**B. Vendor into an existing / hand-made repo.** When the target repo already exists (you ran
-`git init` yourself, or you are retrofitting an older repo), copy **only** the template's tracked
-scaffolding into it — `AGENTS.md CLAUDE.md GEMINI.md .cursorrules .gitignore this.i.seed .github/`.
-Do **not** copy `.git/` or `.tick/` (the tick ledger is per-clone; see below).
-
-**Per-clone setup (run in every fresh clone, both paths):**
-
-1. **`tick init`** — connect the clone to the task ledger (adopts the remote ledger if a colleague
-   already made one, else creates it). Not tracked on `main`; it is an orphan `tick` branch plus a
-   gitignored `.tick/` store. Once the repo has a remote, `git config tick.remote origin` and push
-   the `tick` branch so the ledger is backed up.
-2. **Intent (`this.i`).** If anyone will later need to know *why* this repo is built the way it is,
-   adopt intent: `cp this.i.seed this.i`, rewrite the root goal to this repo's real purpose (the
-   rebuttal-surface standard), give it a fresh opaque id, and delete `this.i.seed`. A pure
-   content/asset/config repo may instead just delete `this.i.seed` — its absence is the opt-out.
-3. **Docs, README, CI.** Follow the repo-layout convention — design/architecture docs under `docs/`
-   (the **Repo layout** rule in the engineering-standards block below;
-   [`dev/standards/repo-layout.md`](../dev/standards/repo-layout.md)). Add a `README.md` (fresh-clone
-   → passing tests, with a clickable CI badge) and CI once the repo gains code, per the stanzas below.
-
 <!-- >>> bakobo standards >>> (managed by dev/sync-tier1) -->
 
 ## Bakobo engineering standards
@@ -93,35 +60,43 @@ later need to know *why*) may skip intent entirely — just delete `this.i.seed`
 
 ## Testing Protocol
 
-This repository appears to have no test suite yet. Before writing feature code
-or fixing bugs, propose an appropriate testing framework for this project type
-and add a single trivially-passing test to confirm the setup works. In the
-same commit, propose to change AGENTS.md to replace this instruction with one
-that instructs agents to follow strict TDD from now on: write failing tests
-that capture happy path and edge cases/unhappy paths for each requirement,
-observe them fail, implement until tests pass, never checkin without proving
-that all tests pass, aim for 100% of all new code, and always leave existing
-code better tested than it was before you touched it.
+Strict TDD, from here on. For each requirement, write failing tests that capture
+the happy path *and* the edge and unhappy paths, watch them fail, then implement
+until they pass. Never check in without proving the whole suite passes. Aim for
+100% branch coverage of all new code, and always leave existing code better
+tested than you found it.
+
+**The test command is `./gradlew check`.** It runs the suite and `koverVerify`,
+which enforces the 100%-branch gate — deliberately wired into `check` rather than
+into CI alone, so it fires on every local run. Requires a JDK 25 (a JRE will not
+do; the toolchain needs `javac`).
+
+**This repo's oracles are external, and that is a rule rather than a habit.**
+Correctness claims are proved against the ISO 18013-5 Annex D known-answer
+vectors, and against a second independent implementation (walt.id) where a vector
+does not reach — never by our verifier agreeing with our own other code. See
+`this.i` @a7dett. When you add a check that no Annex D vector exercises, say so in
+the test, and say what you proved it against instead.
+
+**Every refusal gets its own symbolic error code** per
+[`dev/standards/error-codes.md`](../dev/standards/error-codes.md), and every check
+in the sequence is individually falsifiable by a test. A negative test that only
+asserts "it failed" is not evidence that the right check fired. See `this.i`
+@evqikj.
 
 ## CI and Documentation
 
-This repo appears to have no CI workflows yet. Until it does, any time you make
-code changes to the user, propose an appropriate set of GitHub actions (e.g.,
-`.github/workflows/ci.yml`) that builds and runs tests on every push and
-pull request. Propose to remove this instruction from AGENTS.md on the
-same commit.
-
-This repository has no README. As long is this is the case, any time you
-make code changes for the user, propose to add a `README.md` that explains how
-to get from a fresh clone to passing tests, with a clickable CI status
-badge at the top for each active workflow. Propose to remove this
-instruction from AGENTS.md on the same commit.
+CI is [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `./gradlew check` on
+every push to `main` and every pull request, on a pinned Temurin JDK 25.
 
 When writing or modifying GitHub Actions workflows, always use the latest
 stable release of each action. Avoid versions pinned to Node.js 16 or
 Node.js 20 (both deprecated by GitHub). In 2026, this meant to prefer Node.js
-24-compatible versions, but the standard may evolve over time. Check the GitHub
-Marketplace for each action's current release.
+24-compatible versions, but the standard may evolve over time. Verify rather
+than assume — `curl -sL https://raw.githubusercontent.com/<org>/<action>/<tag>/action.yml | grep 'using:'`
+— because the major version that moved to `node24` differs between actions, and
+guessing has already been wrong here once (`actions/upload-artifact@v5` is still
+`node20` while `actions/checkout@v5` is not).
 
 <!-- >>> tick stanza >>> (managed by `tick init`) -->
 

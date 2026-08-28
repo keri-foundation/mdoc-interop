@@ -1,6 +1,12 @@
 /.tick
 .tick.lock
 
+# Gradle build state. The wrapper itself (gradlew, gradlew.bat, gradle/wrapper/) IS tracked --
+# it is how a fresh clone gets a pinned, checksum-verified Gradle without installing one.
+/build/
+/.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+
 # Rendered doc artifacts are derived from the markdown next to them; the
 # markdown is the only tracked source of truth. Render into docs/, never the root.
 # See dev/standards/repo-layout.md, "Rendered doc artifacts".
