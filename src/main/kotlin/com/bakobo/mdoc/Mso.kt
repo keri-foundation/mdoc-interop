@@ -15,7 +15,12 @@ class Mso internal constructor(
     val digestAlgorithm: String,
     /** namespace to (digestID to digest). The issuer's commitment to every attested element. */
     val valueDigests: Map<String, Map<Long, ByteArray>>,
-    val deviceKey: DataItem?,
+    /**
+     * Internal on purpose (@k2zruo): it is a Multipaz `DataItem`, it exists for
+     * [DeviceAuthVerifier] to turn into a public key, and no consumer of this library has a use for
+     * it that would not be better served by asking whether device authentication succeeded.
+     */
+    internal val deviceKey: DataItem?,
     val docType: String,
     val validity: ValidityInfo,
 ) {

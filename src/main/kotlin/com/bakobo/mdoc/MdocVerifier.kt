@@ -17,6 +17,15 @@ import kotlin.time.Instant
  */
 object MdocVerifier {
 
+    /**
+     * Runs the whole sequence.
+     *
+     * `suspend` because every cryptographic primitive underneath is (`this.i` @2aimcr), and hiding
+     * that behind an internal `runBlocking` would borrow a caller's thread without saying so. A
+     * caller that is not already in a coroutine wraps this the way [Cli] does — one `runBlocking`
+     * at the process boundary, which is where blocking is honest. A caller inside a coroutine
+     * simply calls it.
+     */
     suspend fun verify(request: VerificationRequest): Verdict {
         val checks = mutableListOf<CheckRecord>()
         // Whatever is established before a refusal is kept and reported. "Six of seventeen elements

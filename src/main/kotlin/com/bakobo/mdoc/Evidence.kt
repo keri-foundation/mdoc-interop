@@ -7,9 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.multipaz.cbor.Cbor
-import org.multipaz.cbor.DiagnosticOption
-
 /**
  * The verdict, rendered for the other side of the process boundary (`this.i` @ue3o4e).
  *
@@ -89,7 +86,7 @@ object Evidence {
                         // CBOR diagnostic notation rather than a JSON transcription: an mdoc element
                         // can be a tagged date, a byte string, or a nested structure, and quietly
                         // flattening those into JSON would lose the distinction the issuer signed.
-                        put("value", Cbor.toDiagnostics(element.value, setOf(DiagnosticOption.PRETTY_PRINT)))
+                        put("value", element.value.diagnostic)
                     }
                 })
                 putJsonArrayOf("withheldByNamespace", disclosures.withheld.entries.sortedBy { it.key }.map {

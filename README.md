@@ -51,6 +51,9 @@ which one declined, which never ran, and how many attested elements were never s
 - **A library with a CLI, not a service.** Kotlin puts a process boundary between this and the
   Python/ACDC side, and for a one-shot verification a subprocess carries that boundary with no
   network surface to bound. See @ue3o4e.
+- **Multipaz appears nowhere in the public surface.** A disclosed element's value is an `MdocValue`
+  of ours, not a Multipaz `DataItem`, so reading one does not make a wallet SDK's minor release your
+  problem. See @k2zruo.
 - **Every refusal has its own error code.** An expired MSO, an untrusted anchor and a tampered
   digest are three different facts, and a relying party is owed the difference. See @evqikj.
 

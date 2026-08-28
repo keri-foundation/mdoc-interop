@@ -6,9 +6,11 @@ import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.CborMap
 import org.multipaz.cbor.DataItem
+import org.multipaz.cbor.Simple
 import org.multipaz.cbor.Tagged
 import org.multipaz.cbor.Tstr
 import org.multipaz.cbor.toDataItem
+import org.multipaz.cbor.toDataItemDateTimeString
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.Crypto
 import kotlin.test.Test
@@ -74,9 +76,100 @@ class DisclosureVerifierTest {
     @Test
     fun `a verified value can be read back by name`() {
         val result = disclosures()
-        assertEquals("Doe", (assertNotNull(result.value("org.iso.18013.5.1", "family_name")) as Tstr).value)
+        assertEquals("Doe", assertNotNull(result.value("org.iso.18013.5.1", "family_name")).asTextOrNull())
         assertEquals(null, result.value("org.iso.18013.5.1", "not_disclosed"))
         assertEquals(null, result.value("other.namespace", "family_name"))
+    }
+
+    @Test
+    fun `a value can be read as the shape it actually is, without touching a Multipaz type`() {
+        // @k2zruo. Everything here goes through MdocValue; nothing in this test imports a CBOR
+        // class, which is the property the type exists to give a consumer.
+        val result = disclosures()
+        val name = assertNotNull(result.value("org.iso.18013.5.1", "family_name"))
+        assertEquals("Doe", name.asTextOrNull())
+        assertEquals(null, name.asNumberOrNull())
+        assertEquals(null, name.asBooleanOrNull())
+        assertEquals(null, name.asBytesOrNull())
+        assertEquals(null, name.asDateOrNull())
+        assertEquals(null, name.asInstantOrNull())
+        assertTrue(name.encoded.isNotEmpty())
+        assertEquals(name.diagnostic, name.toString())
+
+        // A tagged full date stays a date rather than becoming a string that used to be one.
+        val issued = assertNotNull(result.value("org.iso.18013.5.1", "issue_date"))
+        assertEquals("2019-10-20", issued.asDateOrNull())
+        assertEquals(null, issued.asTextOrNull(), "a tagged date is not a text string")
+
+        // The portrait is a JPEG, and it arrives as bytes rather than as mangled text.
+        val portrait = assertNotNull(result.value("org.iso.18013.5.1", "portrait"))
+        val bytes = assertNotNull(portrait.asBytesOrNull())
+        assertEquals(0xFF.toByte(), bytes[0], "a JPEG starts FF D8")
+        assertEquals(0xD8.toByte(), bytes[1])
+
+        // A nested structure has no scalar reading, and says so rather than guessing.
+        val privileges = assertNotNull(result.value("org.iso.18013.5.1", "driving_privileges"))
+        assertEquals(null, privileges.asTextOrNull())
+        assertTrue(privileges.diagnostic.contains("vehicle_category_code"))
+    }
+
+    @Test
+    fun `booleans and numbers read back as themselves`(): Unit = runBlocking {
+        // Annex D discloses neither, and age_over_NN -- the element a relying party most often
+        // wants -- is a boolean, so the accessor would otherwise ship untested.
+        for ((identifier, value) in listOf(
+            "age_over_21" to true.toDataItem(),
+            "age_over_65" to false.toDataItem(),
+            "age_in_years" to 42L.toDataItem(),
+        )) {
+            val element = item(1, ByteArray(16) { 3 }, identifier, value)
+            val digest = Crypto.digest(Algorithm.SHA256, element.encodedBytes)
+            val mso = Signed.mso(
+                valueDigests = Signed.cborMap("ns" to Signed.cborMapOfLong(1L to Bstr(digest))),
+            )
+            val doc = Signed.document(Signed.payloadOf(mso), nameSpaces = mapOf("ns" to listOf(element)))
+            val result = DisclosureVerifier.verify(doc, IssuerAuthVerifier.verify(doc).mso)
+            val read = assertNotNull(result.value("ns", identifier))
+            when (identifier) {
+                "age_in_years" -> {
+                    assertEquals(42L, read.asNumberOrNull())
+                    assertEquals(null, read.asBooleanOrNull())
+                }
+                else -> {
+                    assertEquals(identifier == "age_over_21", read.asBooleanOrNull())
+                    assertEquals(null, read.asNumberOrNull())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a timestamp and a CBOR null each read as what they are and nothing else`(): Unit = runBlocking {
+        // Two shapes the Annex D fixture does not carry. A tdate is the one element form that has a
+        // time as well as a date; a CBOR null is a Simple that is neither true nor false, and a
+        // boolean accessor that answered it would be inventing an answer.
+        for ((identifier, value, check) in listOf(
+            Triple("issued_at", "2020-10-01T13:30:02Z".toDataItemDateTimeString(), "instant"),
+            Triple("nothing", Simple.NULL as DataItem, "null"),
+        )) {
+            val element = item(1, ByteArray(16) { 5 }, identifier, value)
+            val digest = Crypto.digest(Algorithm.SHA256, element.encodedBytes)
+            val mso = Signed.mso(
+                valueDigests = Signed.cborMap("ns" to Signed.cborMapOfLong(1L to Bstr(digest))),
+            )
+            val doc = Signed.document(Signed.payloadOf(mso), nameSpaces = mapOf("ns" to listOf(element)))
+            val read = assertNotNull(
+                DisclosureVerifier.verify(doc, IssuerAuthVerifier.verify(doc).mso).value("ns", identifier),
+            )
+            if (check == "instant") {
+                assertEquals("2020-10-01T13:30:02Z", assertNotNull(read.asInstantOrNull()).toString())
+                assertEquals("2020-10-01T13:30:02Z", read.asDateOrNull(), "a tdate is still a date")
+            } else {
+                assertEquals(null, read.asBooleanOrNull(), "CBOR null is not false")
+                assertEquals(null, read.asInstantOrNull())
+                assertEquals(null, read.asDateOrNull())
+            }
+        }
     }
 
     // ---------- the digest is genuinely being recomputed ----------

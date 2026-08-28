@@ -1,6 +1,6 @@
 package com.bakobo.mdoc
 
-import org.multipaz.cbor.DataItem
+import org.multipaz.cbor.Cbor
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.Crypto
 
@@ -61,7 +61,12 @@ object DisclosureVerifier {
                         "namespace" to namespace,
                     )
                 }
-                verified += VerifiedElement(namespace, item.digestId, item.elementIdentifier, item.elementValue)
+                verified += VerifiedElement(
+                    namespace,
+                    item.digestId,
+                    item.elementIdentifier,
+                    MdocValue(item.elementValue, Cbor.encode(item.elementValue)),
+                )
             }
             disclosedPerNamespace[namespace] = seen.size
         }
@@ -97,7 +102,7 @@ class Disclosures internal constructor(
     val unaccountedCount: Int get() = attestedCount - verifiedCount - withheldCount
 
     /** The elements themselves, by namespace and identifier, for a caller that wants the values. */
-    fun value(namespace: String, elementIdentifier: String): DataItem? =
+    fun value(namespace: String, elementIdentifier: String): MdocValue? =
         verified.firstOrNull { it.namespace == namespace && it.identifier == elementIdentifier }?.value
 }
 
@@ -105,5 +110,5 @@ class VerifiedElement internal constructor(
     val namespace: String,
     val digestId: Long,
     val identifier: String,
-    val value: DataItem,
+    val value: MdocValue,
 )
