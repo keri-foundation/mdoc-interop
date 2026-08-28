@@ -114,6 +114,20 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    Both device-authentication paths ship, and only one of them is proved = decision:
+      id: we2svj
+      why: >
+        `deviceMac` and `deviceSignature` are both implemented, and the suite is explicit that they
+        rest on different evidence. The MAC path reproduces ISO's own tag byte for byte from ISO's
+        ephemeral reader key and session transcript — a genuine known-answer test, and the strongest
+        single piece of evidence in this repo that the ECDH-and-HKDF derivation, the `EMacKey` info
+        string, the transcript-digest salt and the `MAC0` structure are all correct. The signature
+        path has no ISO vector at all, so it can only be shown self-consistent against material we
+        minted. Chose to ship it anyway rather than refuse it, because refusing a conformant
+        presentation for lacking a test vector is a worse failure than shipping one that is only
+        structurally checked. What is rejected is letting the two look equally well founded: the
+        tests say which is which, so nobody later reads a green suite as meaning more than it does.
+        The gap closes if a second independent implementation's signature-path fixtures turn up.
     The verification instant is mandatory, and it is never read from a clock = decision:
       id: rv424m
       why: >
