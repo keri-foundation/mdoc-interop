@@ -270,6 +270,14 @@ object MdocCodes {
         hint = "This is a property of the anchor you supplied, not of the credential.",
     )
 
+    val CRITICAL_EXTENSION_UNKNOWN = ErrorCode(
+        "e.rule.mdoc.cert.critical-ext.f",
+        title = "A certificate marks critical an extension I do not understand.",
+        detail = "The certificate {subject} marks {oid} critical, and I do not read it.",
+        args = listOf("subject", "oid"),
+        hint = "A critical extension is one its issuer says you must understand to use the certificate.",
+    )
+
     val CHAIN_EXPIRED = ErrorCode(
         "e.proof.chain.expired.f",
         title = "A certificate in the signer's chain had expired.",
@@ -546,6 +554,7 @@ object MdocCodes {
         SIGNER_NOT_A_DOCUMENT_SIGNER,
         SIGNER_LIFETIME_TOO_LONG,
         ANCHOR_LIFETIME_TOO_LONG,
+        CRITICAL_EXTENSION_UNKNOWN,
         CHAIN_EXPIRED,
         CHAIN_NOT_YET_VALID,
         CHAIN_SIGNATURE_INVALID,

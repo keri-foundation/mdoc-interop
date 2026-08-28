@@ -53,6 +53,12 @@ object Evidence {
                 put("digestAlgorithm", mso.digestAlgorithm)
                 put("attestedElements", mso.attestedElementCount)
                 putJsonArrayOf("namespaces", mso.valueDigests.keys.sorted().map { JsonPrimitive(it) })
+                // Declared, not consulted (@mra4yp). Saying "nothing to check" and "something, and
+                // I did not check it" with the same silence is what this exists to stop.
+                put("revocation", buildJsonObject {
+                    putJsonArrayOf("declared", mso.statusMechanisms.sorted().map { JsonPrimitive(it) })
+                    put("checked", false)
+                })
             })
         }
 

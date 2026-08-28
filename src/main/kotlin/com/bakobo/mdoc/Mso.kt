@@ -30,6 +30,14 @@ class Mso internal constructor(
     val keyAuthorizations: KeyAuthorizations?,
     val docType: String,
     val validity: ValidityInfo,
+    /**
+     * Revocation mechanisms the security object declares, by name, or empty when it declares none.
+     *
+     * Reported and never consulted (@mra4yp). `"unreadable"` appears here when a `status` member is
+     * present but not shaped like one — a second-edition field a first-edition verifier should note
+     * rather than refuse a credential over.
+     */
+    val statusMechanisms: Set<String> = emptySet(),
 ) {
     /** How many elements the issuer attested, disclosed or not. */
     val attestedElementCount: Int get() = valueDigests.values.sumOf { it.size }

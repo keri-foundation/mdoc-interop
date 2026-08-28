@@ -30,6 +30,20 @@ object SignerTrustVerifier {
 
     private const val EKU_EXTENSION_OID = "2.5.29.37"
 
+    /**
+     * The critical extensions this repo reads, and therefore the only ones it may accept as
+     * critical (@a2se7y, RFC 5280 §4.2).
+     *
+     * Measured against real material before the rule was written: 21 AAMVA IACAs, the three
+     * certificates of that VICAL's own signing chain, and ISO's Annex D document signer between
+     * them mark critical nothing outside this set.
+     */
+    private val UNDERSTOOD_CRITICAL_EXTENSIONS = setOf(
+        "2.5.29.15", // keyUsage -- read by the chain validator
+        "2.5.29.19", // basicConstraints -- read by the chain validator
+        EKU_EXTENSION_OID, // extendedKeyUsage -- read by checkDocumentSignerProfile
+    )
+
     /** Annex B's ceiling on a document signer's lifetime. */
     private val DS_MAX_VALIDITY = kotlin.time.Duration.parse("457d")
 
@@ -68,6 +82,7 @@ object SignerTrustVerifier {
         if (supplied.isEmpty()) throw MdocCodes.SIGNER_MISSING()
         val leaf = supplied.first()
 
+        supplied.forEach { checkCriticalExtensions(it) }
         checkDocumentSignerProfile(leaf)
 
         val top = supplied.last()
@@ -134,7 +149,23 @@ object SignerTrustVerifier {
         }
     }
 
+    /**
+     * RFC 5280 §4.2: a certificate carrying a critical extension the relying party does not
+     * understand must be rejected. Applied to every certificate in the path, including the anchor,
+     * because an anchor is a certificate we rely on like any other.
+     */
+    private fun checkCriticalExtensions(certificate: X509Cert) {
+        val unknown = certificate.criticalExtensionOIDs - UNDERSTOOD_CRITICAL_EXTENSIONS
+        if (unknown.isNotEmpty()) {
+            throw MdocCodes.CRITICAL_EXTENSION_UNKNOWN(
+                "subject" to certificate.subject.name,
+                "oid" to unknown.sorted().joinToString(", "),
+            )
+        }
+    }
+
     private fun checkAnchorProfile(anchor: X509Cert) {
+        checkCriticalExtensions(anchor)
         val lifetime = anchor.validityNotAfter - anchor.validityNotBefore
         if (lifetime > IACA_MAX_VALIDITY) {
             throw MdocCodes.ANCHOR_LIFETIME_TOO_LONG(

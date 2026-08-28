@@ -98,6 +98,8 @@ internal object Signed {
         rawEkuExtension: ByteArray? = null,
         includeAuthorityKeyId: Boolean = true,
         authorityKeyIdOverride: X509Cert? = null,
+        /** An extra extension, so a certificate can carry something critical we do not read. */
+        extraExtension: Triple<String, Boolean, ByteArray>? = null,
     ): X509Cert {
         var builder = X509Cert.Builder(
             subject.publicKey,
@@ -120,6 +122,9 @@ internal object Signed {
             builder = builder.addExtension(EKU_OID, true, rawEkuExtension)
         } else if (eku != null) {
             builder = builder.addExtension(EKU_OID, true, ekuExtension(eku))
+        }
+        if (extraExtension != null) {
+            builder = builder.addExtension(extraExtension.first, extraExtension.second, extraExtension.third)
         }
         return builder.build()
     }
@@ -235,6 +240,7 @@ internal object Signed {
         deviceKeyInfo: DataItem? = null,
         docType: DataItem = "org.iso.18013.5.1.mDL".toDataItem(),
         validityInfo: DataItem? = validity(),
+        status: DataItem? = null,
     ): DataItem {
         val entries = mutableListOf(
             "version" to version,
@@ -244,6 +250,7 @@ internal object Signed {
         if (valueDigests != null) entries += "valueDigests" to valueDigests
         if (deviceKeyInfo != null) entries += "deviceKeyInfo" to deviceKeyInfo
         if (validityInfo != null) entries += "validityInfo" to validityInfo
+        if (status != null) entries += "status" to status
         return cborMap(*entries.toTypedArray())
     }
 

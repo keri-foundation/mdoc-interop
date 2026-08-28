@@ -131,6 +131,7 @@ object IssuerAuthVerifier {
             ),
             docType = decoded.tstr("docType"),
             validity = readValidity(decoded.getOrNull("validityInfo")),
+            statusMechanisms = readStatusMechanisms(decoded.getOrNull("status")),
         )
     }
 
@@ -173,6 +174,19 @@ object IssuerAuthVerifier {
                 digestId to digest.value
             }
         }
+    }
+
+    /**
+     * Which revocation mechanisms the security object names, without touching any of them.
+     *
+     * Deliberately tolerant (@mra4yp): `status` arrived with the second edition, so a first-edition
+     * verifier that refused a credential for carrying an unfamiliar shape here would be refusing
+     * the future. An unreadable one is recorded as unreadable.
+     */
+    private fun readStatusMechanisms(item: DataItem?): Set<String> {
+        if (item == null) return emptySet()
+        if (item !is CborMap) return setOf("unreadable")
+        return item.items.keys.map { key -> if (key is Tstr) key.value else "unreadable" }.toSet()
     }
 
     private fun readValidity(item: DataItem?): ValidityInfo {
