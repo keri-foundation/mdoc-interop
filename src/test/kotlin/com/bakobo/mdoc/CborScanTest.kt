@@ -178,6 +178,21 @@ class CborScanTest {
         assertEquals(2, e.offset)
     }
 
+    // ---------- the nested door ----------
+
+    @Test
+    fun `nested content is decoded only when it is well formed, bounded, and complete`() {
+        assertTrue(CborScan.decodeNested(bytes("01")) != null)
+        // Too deep: the whole point of the nested door.
+        assertTrue(CborScan.decodeNested(ByteArray(2_000) { 0x81.toByte() } + byteArrayOf(0x00)) == null)
+        // Not well formed.
+        assertTrue(CborScan.decodeNested(bytes("1c")) == null)
+        // Well formed, but with bytes after it. A byte string holding one CBOR item plus trailing
+        // rubbish is not one CBOR item, and accepting it would let a producer hide content that
+        // every other reader ignores.
+        assertTrue(CborScan.decodeNested(bytes("0101")) == null)
+    }
+
     // ---------- trailing content is the door's business, but the scan is what reveals it ----------
 
     @Test

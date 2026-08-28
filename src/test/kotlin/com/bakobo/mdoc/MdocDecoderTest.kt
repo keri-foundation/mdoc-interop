@@ -1,6 +1,7 @@
 package com.bakobo.mdoc
 
 import com.bakobo.mdoc.vectors.AnnexD
+import org.multipaz.cbor.toDataItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -200,6 +201,49 @@ class MdocDecoderTest {
             }
         }
         throw AssertionError("the fixture holds no one-byte-length tagged element to widen")
+    }
+
+    @Test
+    fun `nesting hidden inside an element's byte string is refused before anything is authenticated`() {
+        // Found by the review panel, 2026-08-28. CborScan skips a byte string's content by length,
+        // because at that level it is bytes and not structure -- so ~10 KB of nested arrays tucked
+        // inside an IssuerSignedItemBytes used to reach Cbor.decode during decode(), before any
+        // signature or digest check, and take the process down with a StackOverflowError that no
+        // catch on the path handles. The outer door held; the attacker walked in through the side.
+        val nested = ByteArray(20_000) { 0x81.toByte() } + byteArrayOf(0x00)
+        val item = Build.tagged(24, nested.toDataItem())
+        val ns = Build.map("org.iso.18013.5.1" to Build.array(item))
+        val bytes = Build.response(
+            documents = Build.array(Build.document(issuerSigned = Build.issuerSigned(nameSpaces = ns))),
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(bytes) }
+        assertEquals("e.input.format.mdoc.shape.f", e.error.code)
+        assertTrue(e.message!!.contains("not CBOR I will decode"))
+    }
+
+    @Test
+    fun `nesting hidden inside a COSE protected header is refused too`() {
+        val nested = ByteArray(20_000) { 0x81.toByte() } + byteArrayOf(0x00)
+        val auth = Build.issuerAuth(protectedHeader = nested.toDataItem())
+        val bytes = Build.response(
+            documents = Build.array(Build.document(issuerSigned = Build.issuerSigned(issuerAuth = auth))),
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(bytes) }
+        assertEquals("e.input.format.mdoc.shape.f", e.error.code)
+    }
+
+    @Test
+    fun `a duplicate key nested inside the response is caught, not only one at the top`() {
+        // The declared-versus-decoded count accumulates over every map in the tree; before this
+        // test only a top-level duplicate was exercised, so an error in the nested accumulation
+        // would have gone unnoticed while the guarantee was advertised for the whole document.
+        val dup = byteArrayOf(
+            0xA1.toByte(), 0x61, 0x78,                      // {"x":
+            0xA2.toByte(), 0x61, 0x61, 0x01, 0x61, 0x61, 0x02, // {"a":1,"a":2}
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(dup) }
+        assertEquals("e.input.format.mdoc.dup-key.f", e.error.code)
+        assertTrue(e.message!!.contains("3"), "three entries declared across the two maps")
     }
 
     // ---------- the bounds are the caller's to tighten, not to remove ----------

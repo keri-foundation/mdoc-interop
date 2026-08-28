@@ -466,6 +466,13 @@ object MdocCodes {
         hint = "Supply the raw coordinates, not a PEM or JWK encoding of them.",
     )
 
+    val READER_KEY_UNUSABLE = ErrorCode(
+        "e.input.format.cli.reader-key-value.f",
+        title = "The reader key is the right length but is not a usable P-256 key.",
+        detail = "The 96 bytes supplied are not a valid private scalar and public point on P-256.",
+        hint = "Check that the file holds d, then x, then y, each 32 raw bytes and not an encoding.",
+    )
+
     val FILE_MISSING = ErrorCode(
         "e.input.missing.cli.file.f",
         title = "A file I was told to read is not there.",
@@ -539,6 +546,7 @@ object MdocCodes {
         ARGUMENT_REQUIRED,
         ARGUMENT_NOT_AN_INSTANT,
         READER_KEY_MALFORMED,
+        READER_KEY_UNUSABLE,
         FILE_MISSING,
         FILE_TOO_LARGE,
     )

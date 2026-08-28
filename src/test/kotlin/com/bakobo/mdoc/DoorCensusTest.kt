@@ -76,10 +76,49 @@ class DoorCensusTest {
         assertTrue(sources.any { it.name == "MdocDecoder.kt" }, "the door itself was not scanned")
     }
 
+    /**
+     * CBOR nested inside a byte string is a door too, and every one of them must be scanned before
+     * it is decoded.
+     *
+     * The response door bounded the outer structure and treated a byte string's content as opaque,
+     * so an element wrapper, a COSE protected header, a security object and a session transcript
+     * each reached `Cbor.decode` unscanned. The first of those runs *before any signature is
+     * checked*, and Multipaz's decoder answers deep nesting with a `StackOverflowError` — an
+     * `Error` no catch on the path handles. That is a pre-authentication denial of service, and it
+     * existed while the repo claimed the opposite at @kx57aw. A rule beats remembering.
+     */
+    @Test
+    fun `no source decodes CBOR without scanning it first`() {
+        val offenders = mutableListOf<String>()
+        for (file in mainSources()) {
+            if (file.name in decodeExemptions) continue
+            for ((index, line) in file.readText().lines().withIndex()) {
+                if (line.trimStart().startsWith("*") || line.trimStart().startsWith("//")) continue
+                if ("Cbor.decode(" in line) offenders += "${file.name}:${index + 1}"
+            }
+        }
+        assertEquals(
+            emptyList(),
+            offenders,
+            "These decode CBOR directly. Use CborScan.decodeNested, which bounds depth first, or " +
+                "add the file to `decodeExemptions` with a reason.",
+        )
+    }
+
+    private val decodeExemptions: Map<String, String> = mapOf(
+        "CborScan.kt" to
+            "Holds decodeNested itself, which is the scan-then-decode primitive every other call " +
+            "site uses.",
+        "MdocDecoder.kt" to
+            "The outer door. It scans the whole response before decoding it, which is the same " +
+            "discipline written out inline rather than delegated, because it also needs the scan's " +
+            "declared-entry count to catch duplicate keys.",
+    )
+
     @Test
     fun `every exemption names a file that still exists`() {
         val names = mainSources().map { it.name }.toSet()
-        for (exempt in exemptions.keys) {
+        for (exempt in exemptions.keys + decodeExemptions.keys) {
             assertTrue(exempt in names, "$exempt is exempted but no longer exists")
         }
     }

@@ -1,5 +1,8 @@
 package com.bakobo.mdoc
 
+import org.multipaz.cbor.Cbor
+import org.multipaz.cbor.DataItem
+
 /**
  * A structural pass over CBOR bytes that allocates nothing proportional to the input and never
  * recurses.
@@ -17,6 +20,42 @@ package com.bakobo.mdoc
  * catches value-level duplicates that a comparison of raw key bytes would miss.
  */
 internal object CborScan {
+
+    /**
+     * The depth every *nested* decode is held to.
+     *
+     * A byte string's content is opaque to [scan] — it skips it by length, because at that level it
+     * is bytes and not structure. But an mdoc is full of CBOR nested inside byte strings: an
+     * element wrapper, a COSE protected header, a security object, a session transcript. Each of
+     * those is a second door, and each was walked through unscanned until 2026-08-28, when the
+     * review panel pointed out that ~10 KB of nested arrays hidden inside an `IssuerSignedItemBytes`
+     * reaches `Cbor.decode` *before any signature is checked* and takes the process down with a
+     * `StackOverflowError` — an `Error` that none of the catches on that path handle, so the CLI
+     * dies with a stack trace and no evidence record. Exactly the pre-authentication denial of
+     * service the outer door exists to stop, walking in through the side.
+     */
+    const val NESTED_MAX_DEPTH = 32
+
+    /**
+     * Decode CBOR that arrived inside a byte string, scanning it first.
+     *
+     * Every `Cbor.decode` in this library goes through here or through the door in [MdocDecoder],
+     * and a test over the sources enforces that. Returns null when the content is not well-formed
+     * or is too deep, leaving the caller to say what that means in its own vocabulary.
+     */
+    fun decodeNested(bytes: ByteArray): DataItem? {
+        try {
+            val scan = scan(bytes, NESTED_MAX_DEPTH)
+            if (scan.end != bytes.size) return null
+        } catch (failure: Failed) {
+            return null
+        }
+        return try {
+            Cbor.decode(bytes)
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
 
     class Result(val end: Int, val declaredMapEntries: Long)
 

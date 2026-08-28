@@ -5,6 +5,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kover)
+    // The CLI is the integration seam (this.i @ue3o4e), and a seam nobody can execute is not one.
+    // `./gradlew installDist` produces build/install/mdoc-interop/bin/mdoc-verify with every
+    // dependency beside it -- which is what the README tells a Python consumer to call.
+    application
 }
 
 group = "com.bakobo"
@@ -25,6 +29,11 @@ dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.serialization.json)
     testImplementation(kotlin("test"))
+}
+
+application {
+    mainClass.set("com.bakobo.mdoc.CliKt")
+    applicationName = "mdoc-verify"
 }
 
 tasks.test {

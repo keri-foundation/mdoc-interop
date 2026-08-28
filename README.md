@@ -15,6 +15,7 @@ milestone actually required, and where it differed from the plan, is in the comm
 
 ```
 $ mdoc-verify --response device-response.cbor --anchor iaca.der --at 2021-01-01T00:00:00Z
+# exit 0 verified, 1 refused, 2 usage error
 {
     "verified": false,
     "judgedAt": "2021-01-01T00:00:00Z",
@@ -59,7 +60,8 @@ Requires a **JDK 25**. Nothing else — the Gradle wrapper fetches a checksum-pi
 first use.
 
 ```sh
-./gradlew check
+./gradlew check          # tests, plus koverVerify at 100% branch coverage
+./gradlew installDist    # build/install/mdoc-verify/bin/mdoc-verify
 ```
 
 `check` runs the tests and `koverVerify`, which enforces 100% branch coverage. The gate is wired

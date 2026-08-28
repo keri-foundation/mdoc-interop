@@ -145,11 +145,11 @@ object MdocDecoder {
             ?: malformed("an element's tagged content is not a byte string")
         // The digest covers the wrapper, so the wrapper is what is retained (@hqkuhi).
         val encoded = Cbor.encode(Tagged(CBOR_TAG_ENCODED, Bstr(content)))
-        val inner = try {
-            Cbor.decode(content)
-        } catch (e: IllegalArgumentException) {
-            malformed("an element's content is not CBOR")
-        }
+        // Scanned before it is decoded: this is a second door, and the content came from a stranger
+        // (@kx57aw). Until 2026-08-28 it was not, and nested CBOR hidden here crashed the process
+        // before any signature had been checked.
+        val inner = CborScan.decodeNested(content)
+            ?: malformed("an element's content is not CBOR I will decode")
         if (inner !is CborMap) malformed("an element's content is not a map")
         return IssuerSignedItem(
             digestId = inner.uint("digestID"),
@@ -170,11 +170,8 @@ object MdocDecoder {
         val signature = array[3].asBstrOrNull() ?: malformed("issuerAuth carries no signature")
 
         val algorithm = if (protectedBytes.isEmpty()) null else {
-            val header = try {
-                Cbor.decode(protectedBytes)
-            } catch (e: IllegalArgumentException) {
-                malformed("issuerAuth's protected header is not CBOR")
-            }
+            val header = CborScan.decodeNested(protectedBytes)
+                ?: malformed("issuerAuth's protected header is not CBOR I will decode")
             (header as? CborMap)?.getOrNull(COSE_LABEL_ALG)?.let {
                 it.asNumberOrNull() ?: malformed("issuerAuth declares a non-numeric algorithm")
             }

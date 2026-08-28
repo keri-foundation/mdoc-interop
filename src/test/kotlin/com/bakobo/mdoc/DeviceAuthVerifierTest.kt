@@ -60,8 +60,7 @@ class DeviceAuthVerifierTest {
         runBlocking {
             val (doc, mso) = annexD()
             val result = DeviceAuthVerifier.verify(doc, mso, session())
-            assertTrue(result.macAuthenticated)
-            assertEquals(false, result.signatureVerified)
+            assertEquals(DeviceAuthMethod.MAC, result.method)
         }
 
     @Test
@@ -145,8 +144,7 @@ class DeviceAuthVerifierTest {
         val doc = documentSignedBy(deviceKey)
         val mso = msoWithDeviceKey(deviceKey)
         val result = DeviceAuthVerifier.verify(doc, mso, session(key = null))
-        assertTrue(result.signatureVerified)
-        assertEquals(false, result.macAuthenticated)
+        assertEquals(DeviceAuthMethod.SIGNATURE, result.method)
     }
 
     @Test
@@ -317,6 +315,21 @@ class DeviceAuthVerifierTest {
                 SessionContext.of(ByteArray(SessionContext.MAX_TRANSCRIPT_BYTES + 1))
             }.error.code,
         )
+    }
+
+    @Test
+    fun `a session transcript nested past the bound is refused, not merely size-capped`() {
+        // The transcript door capped at 64 KiB and never scanned depth, which is six times more
+        // room than it takes to overflow the decoder. A size cap is not a bound when the cost is
+        // depth. Found by the review panel, 2026-08-28.
+        val nested = ByteArray(20_000) { 0x81.toByte() } + byteArrayOf(0x00)
+        val e = assertFailsWith<Refusal> { SessionContext.of(nested) }
+        assertEquals("e.input.format.mdoc.transcript.f", e.error.code)
+
+        val wrapped = Cbor.encode(Tagged(24, Bstr(nested)))
+        val inner = assertFailsWith<Refusal> { SessionContext.of(wrapped) }
+        assertEquals("e.input.format.mdoc.transcript.f", inner.error.code)
+        assertTrue(inner.message!!.contains("content is not CBOR"))
     }
 
     @Test

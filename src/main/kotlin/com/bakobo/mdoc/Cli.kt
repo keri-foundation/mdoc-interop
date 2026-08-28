@@ -25,7 +25,13 @@ object Cli {
     const val EXIT_REFUSED = 1
     const val EXIT_USAGE = 2
 
-    private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+    /**
+     * Taken from the decoder rather than restated, so the two cannot drift. A CLI that read a file
+     * the decoder would then refuse for being too large would be reporting our own inconsistency as
+     * the caller's problem.
+     */
+    private val MAX_RESPONSE_BYTES = DecodeLimits.DEFAULT.maxBytes
+
     private const val MAX_KEY_BYTES = 4 * 1024
 
     val USAGE = """
@@ -89,12 +95,21 @@ object Cli {
         private fun readReaderKey(path: String): EcPrivateKey {
             val bytes = FileInput.readBounded(path, MAX_KEY_BYTES, "reader key")
             if (bytes.size != 96) throw MdocCodes.READER_KEY_MALFORMED("actual" to bytes.size)
-            return EcPrivateKeyDoubleCoordinate(
-                EcCurve.P256,
-                bytes.copyOfRange(0, 32),
-                bytes.copyOfRange(32, 64),
-                bytes.copyOfRange(64, 96),
-            )
+            // Ninety-six bytes of the right length can still be ninety-six bytes that are not a
+            // point on P-256. Multipaz may validate at construction and the exception type is not
+            // part of its contract, so anything that is not a clean return becomes our refusal --
+            // otherwise it escapes Cli.run's catch and the process prints a stack trace instead of
+            // the evidence record the contract promises.
+            return try {
+                EcPrivateKeyDoubleCoordinate(
+                    EcCurve.P256,
+                    bytes.copyOfRange(0, 32),
+                    bytes.copyOfRange(32, 64),
+                    bytes.copyOfRange(64, 96),
+                )
+            } catch (e: Throwable) {
+                throw MdocCodes.READER_KEY_UNUSABLE()
+            }
         }
 
         companion object {

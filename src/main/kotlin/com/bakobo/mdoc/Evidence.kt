@@ -104,11 +104,7 @@ object Evidence {
         put("device", buildJsonObject {
             val device = verdict.device
             put("authenticated", device != null)
-            put("method", when {
-                device == null -> "not-checked"
-                device.macAuthenticated -> "mac"
-                else -> "signature"
-            })
+            put("method", if (device == null) "not-checked" else device.method.name.lowercase())
         })
     }
 

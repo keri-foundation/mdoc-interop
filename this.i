@@ -114,6 +114,23 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    Device authentication may be declined, and a verdict then says so rather than implying it = decision:
+      id: 65inqe
+      why: >
+        A caller may supply no session, in which case device authentication does not run and the
+        verdict can still be `verified: true` — a positive result that establishes the issuer signed
+        these attributes and *not* that the holder was present. Chose to allow that over requiring a
+        session on every call, because verifying a stored response after the fact is a real thing a
+        relying party does and refusing it would be refusing a question we can actually answer.
+        What is rejected is letting the two look alike: the check is recorded as `not-run` rather
+        than omitted, and the evidence record's `device.method` says `not-checked` in as many words,
+        so the weaker claim is legible on its face. Recorded here after the review panel pointed out
+        (CON-F1) that a security-relevant why-not of this size was living in a code comment —
+        @we2svj covers which device path is proved, and @2pwkap covers not-run only after a refusal,
+        so neither reached this. Tradeoff, and it is real: a consumer that reads only `verified` and
+        never looks at `checks` will treat an issuer-only verification as a holder-present one. The
+        answer to that is the record's shape, not a refusal, and if it proves insufficient the
+        remedy is a required argument rather than a quieter default.
     A refused verdict keeps everything established before the refusal = decision:
       id: 2pwkap
       why: >

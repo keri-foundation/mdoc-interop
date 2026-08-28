@@ -109,22 +109,16 @@ object IssuerAuthVerifier {
     }
 
     private fun readMso(payload: ByteArray): Mso {
-        val outer = try {
-            Cbor.decode(payload)
-        } catch (e: IllegalArgumentException) {
-            malformed("the signed payload is not CBOR")
-        }
+        val outer = CborScan.decodeNested(payload)
+            ?: malformed("the signed payload is not CBOR I will decode")
         if (outer !is Tagged) malformed("the signed payload is not a tagged value")
         if (outer.tagNumber != CBOR_TAG_ENCODED) {
             malformed("the signed payload carries tag ${outer.tagNumber} rather than 24")
         }
         val inner = outer.taggedItem
         if (inner !is Bstr) malformed("the signed payload's tagged content is not a byte string")
-        val decoded = try {
-            Cbor.decode(inner.value)
-        } catch (e: IllegalArgumentException) {
-            malformed("the security object is not CBOR")
-        }
+        val decoded = CborScan.decodeNested(inner.value)
+            ?: malformed("the security object is not CBOR I will decode")
         if (decoded !is CborMap) malformed("the security object is not a map")
 
         return Mso(

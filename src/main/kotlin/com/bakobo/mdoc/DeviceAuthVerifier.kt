@@ -95,6 +95,8 @@ object DeviceAuthVerifier {
         val sharedSecret = try {
             Crypto.keyAgreement(readerKey, deviceKey)
         } catch (e: Throwable) {
+            // Broad for the same reason as the signature check below: a key agreement that does not
+            // return cleanly has not produced a shared secret, whatever it threw.
             throw MdocCodes.DEVICE_MAC_INVALID()
         }
         val salt = Crypto.digest(Algorithm.SHA256, session.transcriptBytes)
@@ -102,8 +104,12 @@ object DeviceAuthVerifier {
 
         val expected = coseTagOrSignature(mac)
         val actual = Crypto.mac(Algorithm.HMAC_SHA256, macKey, structure)
-        if (!actual.contentEquals(expected)) throw MdocCodes.DEVICE_MAC_INVALID()
-        return DeviceAuthentication(macAuthenticated = true, signatureVerified = false)
+        // MessageDigest.isEqual rather than contentEquals: the JDK's is documented constant-time,
+        // and contentEquals returns at the first differing byte. The timing channel here is narrow
+        // -- the key is session-bound, so an attacker gets one session to measure -- but a tag
+        // comparison is the textbook place for it and the fix costs nothing.
+        if (!java.security.MessageDigest.isEqual(actual, expected)) throw MdocCodes.DEVICE_MAC_INVALID()
+        return DeviceAuthentication(DeviceAuthMethod.MAC)
     }
 
     private suspend fun verifySignature(
@@ -112,10 +118,9 @@ object DeviceAuthVerifier {
         deviceKey: EcPublicKey,
     ): DeviceAuthentication {
         val structure = coseStructure(SIGNATURE1, signature, payload)
-        val algorithm = SIGNATURE_ALGORITHMS[protectedAlgorithm(signature)]
-            ?: throw MdocCodes.ALGORITHM_UNSUPPORTED(
-                "alg" to (protectedAlgorithm(signature) ?: "none"),
-            )
+        val declared = protectedAlgorithm(signature)
+        val algorithm = SIGNATURE_ALGORITHMS[declared]
+            ?: throw MdocCodes.ALGORITHM_UNSUPPORTED("alg" to (declared ?: "none"))
         val parsed = try {
             EcSignature.fromCoseEncoded(coseTagOrSignature(signature))
         } catch (e: IllegalArgumentException) {
@@ -124,9 +129,13 @@ object DeviceAuthVerifier {
         try {
             Crypto.checkSignature(deviceKey, structure, algorithm, parsed)
         } catch (e: Throwable) {
+            // Broad on purpose, for the reason IssuerAuthVerifier gives at its own call: Multipaz
+            // reports a bad signature by throwing and the exception type is not part of its
+            // published contract, so anything other than a clean return means it did not verify.
+            // A narrower catch would let an unexpected type escape as something else -- failing open.
             throw MdocCodes.DEVICE_SIGNATURE_INVALID()
         }
-        return DeviceAuthentication(macAuthenticated = false, signatureVerified = true)
+        return DeviceAuthentication(DeviceAuthMethod.SIGNATURE)
     }
 
     private fun deviceKey(mso: Mso): EcPublicKey {
@@ -179,11 +188,8 @@ object DeviceAuthVerifier {
     private fun protectedAlgorithm(cose: DataItem): Long? {
         val header = protectedHeader(cose)
         if (header.isEmpty()) return null
-        val decoded = try {
-            Cbor.decode(header)
-        } catch (e: IllegalArgumentException) {
-            throw MdocCodes.DEVICE_AUTH_MALFORMED("reason" to "its protected header is not CBOR")
-        }
+        val decoded = CborScan.decodeNested(header)
+            ?: throw MdocCodes.DEVICE_AUTH_MALFORMED("reason" to "its protected header is not CBOR")
         val alg = (decoded as? org.multipaz.cbor.CborMap)?.getOrNull(1L) ?: return null
         return if (alg is org.multipaz.cbor.CborInt) alg.asNumber else null
     }
@@ -220,11 +226,10 @@ class SessionContext private constructor(
                     "limit" to MAX_TRANSCRIPT_BYTES,
                 )
             }
-            val decoded = try {
-                Cbor.decode(transcriptBytes)
-            } catch (e: IllegalArgumentException) {
-                throw MdocCodes.TRANSCRIPT_MALFORMED("reason" to "it is not CBOR")
-            }
+            // Size-capped above and depth-scanned here. The cap alone was not a bound: 64 KiB is
+            // six times the nesting it takes to overflow Multipaz's decoder.
+            val decoded = CborScan.decodeNested(transcriptBytes)
+                ?: throw MdocCodes.TRANSCRIPT_MALFORMED("reason" to "it is not CBOR")
             if (decoded !is Tagged || decoded.tagNumber != 24L) {
                 throw MdocCodes.TRANSCRIPT_MALFORMED("reason" to "it is not tagged as encoded CBOR")
             }
@@ -232,18 +237,21 @@ class SessionContext private constructor(
             if (inner !is Bstr) {
                 throw MdocCodes.TRANSCRIPT_MALFORMED("reason" to "its tagged content is not a byte string")
             }
-            val transcript = try {
-                Cbor.decode(inner.value)
-            } catch (e: IllegalArgumentException) {
-                throw MdocCodes.TRANSCRIPT_MALFORMED("reason" to "its content is not CBOR")
-            }
+            val transcript = CborScan.decodeNested(inner.value)
+                ?: throw MdocCodes.TRANSCRIPT_MALFORMED("reason" to "its content is not CBOR")
             return SessionContext(transcriptBytes, transcript, readerEphemeralKey)
         }
     }
 }
 
 /** Which of the two device-authentication paths carried this presentation. */
-class DeviceAuthentication internal constructor(
-    val macAuthenticated: Boolean,
-    val signatureVerified: Boolean,
-)
+enum class DeviceAuthMethod { MAC, SIGNATURE }
+
+/**
+ * How the device authenticated.
+ *
+ * One field rather than a pair of booleans: the two paths are mutually exclusive, and a pair makes
+ * `(true, true)` and `(false, false)` representable states that mean nothing. A reader should not
+ * have to know which combinations are real.
+ */
+class DeviceAuthentication internal constructor(val method: DeviceAuthMethod)
