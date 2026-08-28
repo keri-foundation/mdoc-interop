@@ -191,6 +191,25 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         wallet that answers a two-credential request in one response is refused until this grows a
         per-document verdict, and the code says `e.feature.unsupported.` rather than `e.input.` for
         exactly that reason — nothing is wrong with the response.
+    A device may only assert what the issuer scoped its key to = decision:
+      id: jwzp2s
+      why: >
+        Device-signed elements are checked against `deviceKeyInfo.keyAuthorizations` in the security
+        object, and an element outside that scope refuses the verdict. Without it a device key the
+        issuer authorized for one namespace could sign content in another, and this repo would have
+        reported `authenticated: true` while saying nothing about whether the device was *entitled*
+        to assert what it asserted — the gap between "the holder was present" and "the holder was
+        allowed to say that", which is @r2p4g3's blur moved from the issuer's side to the device's.
+        Adopted on one source rather than two, which is a departure from @26tgnu and deliberate:
+        walt.id enforces it and Multipaz parses the field without checking it, so the count is one,
+        but the asymmetry runs the right way — a wallet SDK has no reason to police a device it is
+        acting for, and a relying party has every reason. The rule that needed the most thought is
+        the empty one: device-signed content present with no `keyAuthorizations` at all is refused,
+        following walt.id, because a scope the issuer never set is not a permissive scope. It costs
+        nothing today — ISO's own Annex D vector device-signs nothing and carries no authorizations,
+        so it is unaffected — and it will refuse a wallet that signs elements under an issuer who
+        forgot to authorize them. That is the intended outcome and the likeliest source of a
+        false refusal, so it is the first thing to look at if a real credential is ever rejected here.
     Both device-authentication paths ship, and only one of them is proved = decision:
       id: we2svj
       why: >
