@@ -69,6 +69,51 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
             certificate validity ceiling as enforced constants, where Multipaz carries them as
             comments and defaults — a cert-profile constraint that a wallet SDK can reasonably
             leave unenforced and a relying party cannot.
+    One door, and it bounds size before it reads shape = decision:
+      id: kx57aw
+      why: >
+        Every byte of a DeviceResponse enters through `MdocDecoder.decode`, which applies a size
+        bound, then a nesting bound, then a shape check, in that order — the named-door discipline
+        of dev/standards/input-handling.md, whose whole point is that a semantic check is only
+        trustworthy if a quantitative one ran first. The bounds are 2 MiB and 32 levels, and both
+        are flood guards rather than opinions about legitimate payloads: the Annex D response is
+        3562 bytes and nests about ten levels, so a real mdoc carrying a portrait sits two orders
+        of magnitude under the byte bound. Chose bounds owned by this repo over trusting Multipaz's
+        decoder to be safe on hostile input, because a decoder written for a wallet parsing its own
+        credential faces a different adversary than one parsing a stranger's. Rejected making the
+        bounds configurable per call at this stage — a caller who can raise a flood guard is a
+        caller who can remove it, and no requirement yet argues for that.
+    Error codes are declared here because the enforcement package cannot reach us = tension:
+      id: bi533d
+      nature: >
+        dev/standards/error-codes.md places the grammar's enforcement, the prefix matcher, and the
+        catalog pipeline in bakobo/errors, a Python package, and says plainly that a per-repo
+        reimplementation "will disagree with its siblings at exactly the edge cases that matter."
+        A JVM repo cannot import it. Two halves of the problem separate cleanly and only one is a
+        real conflict. Matching is not needed here at all — this library raises codes and the
+        Python side consumes them, so the matcher stays where the standard put it. Declaration is
+        the conflict: a code has to be minted and grammar-checked at the point it is written, so
+        this repo carries a small Kotlin ErrorCode that validates sorter, closed descriptor set,
+        and disposition. That copy can drift from taxonomy.py, and the catalog pipeline scans
+        Python source, so codes minted here will be absent from the published catalog until it
+        learns to read Kotlin. Accepted rather than resolved, because the alternatives are worse:
+        shelling out to Python from a JVM build, or leaving codes unvalidated at their mint site.
+      resolution: >
+        Narrow the copy to the smallest thing that can be wrong — the closed first-descriptor set
+        and the grammar — and pin it with a test rather than a comment. Tracked for the estate as a
+        tick against publishing the taxonomy as language-neutral data.
+    The decoder keeps the bytes it was given = constraint:
+      id: zx4iht
+      why: >
+        Every structure whose digest will later be recomputed retains its original encoded bytes
+        rather than being re-encoded from the parsed form. CBOR admits multiple valid encodings of
+        the same value — indefinite-length items, non-preferred integer widths, unordered map keys
+        — so a digest taken over a re-encoding is a digest of our serializer's opinion rather than
+        of what the issuer signed. This is the difference between a verifier that works on the
+        Annex D vector and one that works on every issuer's output, and it is invisible until it
+        is not: a round-trip through a well-behaved encoder will agree often enough to pass a
+        careless test suite. The cost is that the decoded model is larger than it looks and cannot
+        be reconstructed from its own fields.
     Correctness is proved against the standard, not against ourselves = decision:
       id: a7dett
       why: >
