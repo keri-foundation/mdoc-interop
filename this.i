@@ -83,6 +83,38 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         credential faces a different adversary than one parsing a stranger's. Rejected making the
         bounds configurable per call at this stage — a caller who can raise a flood guard is a
         caller who can remove it, and no requirement yet argues for that.
+    Four doors, four bounds, and none of them a dial = decision:
+      id: zbdjuu
+      why: >
+        Everything from outside enters through one of four named functions, each with a stated
+        ceiling: the response at 2 MiB and 32 levels (@kx57aw), the anchor set at 1000 certificates
+        of 64 KiB each, the session transcript at 64 KiB, and any file the CLI opens at the bound its
+        caller names. Every one of those numbers is a flood guard rather than an opinion about a
+        legitimate payload, and none is raisable by a caller — `DecodeLimits` refuses a value above
+        its own ceiling, so a caller may tighten and may not widen. Chose that over configurability
+        because a bound a caller can raise is a bound a caller can remove, and the party best placed
+        to want it removed is the one sending the payload. Recorded now, after the review panel
+        pointed out (CON-F2) that only the first of the four had a node, which made the other three
+        look like implementation detail rather than the same decision taken four times. Tradeoff: a
+        legitimate payload larger than a ceiling cannot be verified at all without changing this
+        library, and the honest answer if that ever happens is to change the number here in the open
+        rather than to add a parameter.
+    The evidence record and the CLI flags are a contract, not an output format = decision:
+      id: ycx7po
+      why: >
+        The JSON `Evidence` renders and the flags `Cli` accepts are the whole of what the Python
+        side sees (@ue3o4e), so they are an external contract in the sense
+        dev/methodology.md §3 means: renaming a field, dropping one, or changing what an outcome
+        string says is a breaking change to a consumer in another language that no compiler will
+        catch. Three properties are load-bearing and are what a future edit must preserve rather
+        than merely avoid breaking by accident. Every check in the sequence appears in `checks`,
+        always, including the ones that did not run (@2pwkap) — a consumer must never have to infer
+        a check's absence from its absence. `verified` is a boolean that means what it says and is
+        not implied by anything else in the document. And a refusal always carries `code`, which is
+        what a caller branches on; `title`, `detail` and `hint` are prose and may be reworded, the
+        code may not. Recorded after the panel noted (CON-F3) that the contract existed only as
+        code. Tradeoff accepted: this pins the shape before a second consumer has ever read it, so
+        the first real integration may want something we have now promised not to change casually.
     Error codes are declared here because the enforcement package cannot reach us = tension:
       id: bi533d
       nature: >
