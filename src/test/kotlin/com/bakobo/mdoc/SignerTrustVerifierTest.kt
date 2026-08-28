@@ -143,6 +143,55 @@ class SignerTrustVerifierTest {
             assertEquals(minted.root.encoded, SignerTrustVerifier.verify(auth, set, judged).anchor.encoded)
         }
 
+    @Test
+    fun `the anchor is found by key identifier, so a name collision costs nothing`(): Unit =
+        runBlocking {
+            // Two roots sharing one distinguished name, only one of which issued this signer.
+            // Selecting by name would have offered both and relied on the signature check to sort
+            // them out; selecting by authority key identifier offers exactly the right one.
+            val minted = Signed.chain()
+            val decoy = Signed.chain()
+            val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
+            val set = anchors(decoy.root.encoded.toByteArray(), minted.root.encoded.toByteArray())
+            val trusted = SignerTrustVerifier.verify(auth, set, judged)
+            assertEquals(minted.root.encoded, trusted.anchor.encoded)
+            assertTrue(
+                minted.signer.authorityKeyIdentifier.contentEquals(minted.root.subjectKeyIdentifier),
+                "the fixture actually exercises the identifier link",
+            )
+        }
+
+    @Test
+    fun `a signer with no authority key identifier still verifies, by name`(): Unit = runBlocking {
+        // The fallback, and it is deliberate (@7hthtc). This is not a security boundary -- path
+        // validation runs either way -- so refusing a certificate for omitting metadata would be
+        // strictness with nothing to buy.
+        val rootKey = Signed.key()
+        val root = Signed.iaca(rootKey)
+        val signerKey = Signed.key()
+        val signer = Signed.documentSigner(signerKey, rootKey, root, includeAuthorityKeyId = false)
+        assertEquals(null, signer.authorityKeyIdentifier, "the fixture has no AKI to match on")
+        val auth = authFor(listOf(signer.encoded.toByteArray()))
+        SignerTrustVerifier.verify(auth, anchors(root.encoded.toByteArray()), judged)
+    }
+
+    @Test
+    fun `an authority key identifier that matches no anchor falls back rather than refusing`(): Unit =
+        runBlocking {
+            // A certificate pointing at a key identifier we do not hold is still verified on its
+            // signature. The alternative refuses conformant credentials over a mis-stamped
+            // extension, and buys nothing, because the wrong anchor could never have been accepted.
+            val minted = Signed.chain()
+            val stranger = Signed.chain()
+            val signer = Signed.documentSigner(
+                Signed.key(), minted.rootKey, minted.root,
+                authorityKeyIdOverride = stranger.root,
+            )
+            val auth = authFor(listOf(signer.encoded.toByteArray()))
+            // Points at the stranger's key, was issued by minted's, and minted's is the only anchor.
+            SignerTrustVerifier.verify(auth, anchors(minted.root.encoded.toByteArray()), judged)
+        }
+
     // ---------- the certificate profile ----------
 
     @Test

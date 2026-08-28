@@ -78,7 +78,14 @@ object SignerTrustVerifier {
         val candidates = if (selfSigned) {
             anchors.certificates.filter { it.encoded == top.encoded }
         } else {
-            anchors.certificates.filter { it.subject.name == top.issuer.name }
+            // Key identifier first, name only as a fallback (@7hthtc). The identifier is what the
+            // issuer actually pointed at; the name is what anyone may write down.
+            val byIdentifier = top.authorityKeyIdentifier
+                ?.let { aki -> anchors.certificates.filter { it.subjectKeyIdentifier.contentEquals(aki) } }
+                .orEmpty()
+            byIdentifier.ifEmpty {
+                anchors.certificates.filter { it.subject.name == top.issuer.name }
+            }
         }
         if (candidates.isEmpty()) throw MdocCodes.SIGNER_UNTRUSTED("issuer" to top.issuer.name)
 

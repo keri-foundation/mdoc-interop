@@ -96,6 +96,8 @@ internal object Signed {
         eku: String? = DOCUMENT_SIGNER_EKU,
         serial: Long = 2,
         rawEkuExtension: ByteArray? = null,
+        includeAuthorityKeyId: Boolean = true,
+        authorityKeyIdOverride: X509Cert? = null,
     ): X509Cert {
         var builder = X509Cert.Builder(
             subject.publicKey,
@@ -107,8 +109,13 @@ internal object Signed {
             notAfter,
         )
             .includeSubjectKeyIdentifier(true)
-            .setAuthorityKeyIdentifierToCertificate(issuerCert)
             .setKeyUsage(setOf(X509KeyUsage.DIGITAL_SIGNATURE))
+        // Which authority the certificate *points at*, which need not be the one that signed it --
+        // that divergence is what the AKI/SKI fallback tests provoke.
+        if (includeAuthorityKeyId) {
+            builder = builder.setAuthorityKeyIdentifierToCertificate(authorityKeyIdOverride ?: issuerCert)
+        }
+        builder = builder
         if (rawEkuExtension != null) {
             builder = builder.addExtension(EKU_OID, true, rawEkuExtension)
         } else if (eku != null) {
