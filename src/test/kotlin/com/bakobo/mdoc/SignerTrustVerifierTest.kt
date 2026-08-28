@@ -211,6 +211,16 @@ class SignerTrustVerifierTest {
     }
 
     @Test
+    fun `a document-signer marking that a verifier may ignore is refused`(): Unit = runBlocking {
+        // ISO's Annex B gives this extension presence M and criticality C (@zgoa4i). A marking a
+        // relying party is free to ignore does not constrain what the key may sign.
+        val minted = Signed.chain(ekuCritical = false)
+        val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
+        val e = refuse(auth, anchors(minted.root.encoded.toByteArray()))
+        assertEquals("e.rule.mdoc.signer.eku-critical.f", e.error.code)
+    }
+
+    @Test
     fun `a signer valid for longer than 457 days is refused, and the refusal names both numbers`(): Unit =
         runBlocking {
             val minted = Signed.chain(

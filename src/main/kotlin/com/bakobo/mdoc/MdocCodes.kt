@@ -117,7 +117,7 @@ object MdocCodes {
     /**
      * Deliberately a level below heti's `e.feature.unsupported.alg.f`, so a handler matching
      * `e.feature.unsupported.alg.` catches both. Not a reuse of that code: its detail template is
-     * written for Ed25519 and a code's meaning never changes once shipped. ~3dls
+     * written for Ed25519 and a code's meaning never changes once shipped. See bakobo/errors tick 5pyt.
      */
     val ALGORITHM_UNSUPPORTED = ErrorCode(
         "e.feature.unsupported.alg.cose.f",
@@ -156,7 +156,7 @@ object MdocCodes {
     /**
      * A level below a sibling repo's `e.feature.unsupported.digest.f`, so `e.feature.unsupported.digest.`
      * gathers both. Same reasoning as the algorithm code above: a shipped code's detail template
-     * belongs to the condition it was written for. ~3dls
+     * belongs to the condition it was written for. See bakobo/errors tick 5pyt.
      */
     val DIGEST_ALGORITHM_UNSUPPORTED = ErrorCode(
         "e.feature.unsupported.digest.mdoc.f",
@@ -252,6 +252,14 @@ object MdocCodes {
         detail = "The certificate {subject} does not carry the extended key usage 1.0.18013.5.1.2.",
         args = listOf("subject"),
         hint = "A certificate that may sign anything is not a certificate that may sign an mdoc.",
+    )
+
+    val SIGNER_EKU_NOT_CRITICAL = ErrorCode(
+        "e.rule.mdoc.signer.eku-critical.f",
+        title = "The signing certificate does not mark its document-signer marking as critical.",
+        detail = "The certificate {subject} carries the document-signer extended key usage without marking it critical.",
+        args = listOf("subject"),
+        hint = "A marking a relying party may ignore is not a marking that constrains what the key may sign.",
     )
 
     val SIGNER_LIFETIME_TOO_LONG = ErrorCode(
@@ -552,6 +560,7 @@ object MdocCodes {
         CHAIN_UNREADABLE,
         SIGNER_UNTRUSTED,
         SIGNER_NOT_A_DOCUMENT_SIGNER,
+        SIGNER_EKU_NOT_CRITICAL,
         SIGNER_LIFETIME_TOO_LONG,
         ANCHOR_LIFETIME_TOO_LONG,
         CRITICAL_EXTENSION_UNKNOWN,

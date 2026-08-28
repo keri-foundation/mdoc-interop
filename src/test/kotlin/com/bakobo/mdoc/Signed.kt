@@ -96,6 +96,7 @@ internal object Signed {
         eku: String? = DOCUMENT_SIGNER_EKU,
         serial: Long = 2,
         rawEkuExtension: ByteArray? = null,
+        ekuCritical: Boolean = true,
         includeAuthorityKeyId: Boolean = true,
         authorityKeyIdOverride: X509Cert? = null,
         /** An extra extension, so a certificate can carry something critical we do not read. */
@@ -121,7 +122,7 @@ internal object Signed {
         if (rawEkuExtension != null) {
             builder = builder.addExtension(EKU_OID, true, rawEkuExtension)
         } else if (eku != null) {
-            builder = builder.addExtension(EKU_OID, true, ekuExtension(eku))
+            builder = builder.addExtension(EKU_OID, ekuCritical, ekuExtension(eku))
         }
         if (extraExtension != null) {
             builder = builder.addExtension(extraExtension.first, extraExtension.second, extraExtension.third)
@@ -160,6 +161,7 @@ internal object Signed {
         // credential it signs and send a test looking at the wrong check.
         signerNotAfter: Instant = signerNotBefore.plus(kotlin.time.Duration.parse("${DS_MAX_VALIDITY_DAYS}d")),
         eku: String? = DOCUMENT_SIGNER_EKU,
+        ekuCritical: Boolean = true,
         rootName: String = "CN=bakobo test iaca,C=US",
         rootNotBefore: Instant = Instant.parse("2020-01-01T00:00:00Z"),
         rootNotAfter: Instant = rootNotBefore.plus(kotlin.time.Duration.parse("7300d")),
@@ -170,6 +172,7 @@ internal object Signed {
         val signer = documentSigner(
             signerKey, rootKey, root,
             notBefore = signerNotBefore, notAfter = signerNotAfter, eku = eku,
+            ekuCritical = ekuCritical,
         )
         return Minted(rootKey, root, signerKey, signer)
     }

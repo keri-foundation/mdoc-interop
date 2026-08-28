@@ -128,16 +128,19 @@ object SignerTrustVerifier {
      * The two things ISO says about a document signer's certificate that a general X.509 validator
      * has no reason to check.
      *
-     * Criticality of the extension is deliberately *not* required. Annex D's document signer marks
-     * it critical and ISO Annex B is reported to require it, but walt.id — the second independent
-     * implementation this repo checks itself against — enforces only the OID, and refusing a
-     * credential on a point where our two sources do not agree would be strictness we cannot
-     * defend from anything we can read. ~47qf
+     * The extension must also be marked **critical** (@zgoa4i). That was deliberately not required
+     * until 2026-08-28, when ISO WG10's freely-published second-edition working draft turned out to
+     * say so in Annex B's own words — presence M, criticality C — and every real document signer
+     * available turned out to agree: ISO's Annex D certificate, OpenWallet Foundation Multipaz's,
+     * and AAMVA's VICAL signer all mark it critical.
      */
     private fun checkDocumentSignerProfile(leaf: X509Cert) {
         val ekus = extendedKeyUsages(leaf)
         if (DOCUMENT_SIGNER_EKU !in ekus) {
             throw MdocCodes.SIGNER_NOT_A_DOCUMENT_SIGNER("subject" to leaf.subject.name)
+        }
+        if (EKU_EXTENSION_OID !in leaf.criticalExtensionOIDs) {
+            throw MdocCodes.SIGNER_EKU_NOT_CRITICAL("subject" to leaf.subject.name)
         }
         val lifetime = leaf.validityNotAfter - leaf.validityNotBefore
         if (lifetime > DS_MAX_VALIDITY) {

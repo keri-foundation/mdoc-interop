@@ -85,7 +85,7 @@ class ErrorCode(
 
         /**
          * Closed by the standard: adding a first descriptor is a change to `error-codes.md`, which
-         * is what makes prefixes stable enough to build handlers on. Copied 2026-08-28. ~7myp
+         * is what makes prefixes stable enough to build handlers on. Copied 2026-08-28; the estate-level fix is tracked as bakobo/errors tick 7d3l.
          */
         val DESCRIPTORS = setOf(
             "input", "id", "grant", "feature", "proof", "party", "state", "env", "self", "rule",
