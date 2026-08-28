@@ -114,6 +114,34 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    A refused verdict keeps everything established before the refusal = decision:
+      id: 2pwkap
+      why: >
+        The sequence stops at the first refusal, and the verdict still carries the security object,
+        the disclosure counts, the signer and the validity window if those had been reached — plus
+        every check that never ran, named as not-run. Chose that over returning a bare refusal,
+        because "six of seventeen elements verified, then refused because the signer is not one we
+        trust" and "refused" are different accounts, and only the first tells a relying party
+        whether it is looking at a credential it declines to accept or at something it knows nothing
+        about. Recording the not-run checks is the other half and matters more: absence of a failure
+        is not evidence of a pass, and a record that silently omitted the checks it never reached
+        would read as though they had all held. Tradeoff: a refused verdict exposes fields derived
+        from material that did not pass every check, so a careless reader could quote a disclosure
+        count from a credential we refused — which is why `verified` is the first field in the
+        rendered record and every field below it is under it.
+    One document at a time, and more than one is refused = decision:
+      id: ftdgqj
+      why: >
+        A DeviceResponse may legally carry several documents; this verifier refuses any response
+        that does. Chose refusal over verifying the first, because an evidence record that says
+        "verified" about a response containing two documents has quietly picked one of them for the
+        reader, and the reader has no way to know which. Chose it over verifying all of them because
+        the verdict would then need an outcome per document and a rule for what "verified" means
+        when they disagree, which is a design question no current requirement asks. Rejected
+        silently ignoring the extras, which is the option that looks like it works. Tradeoff: a
+        wallet that answers a two-credential request in one response is refused until this grows a
+        per-document verdict, and the code says `e.feature.unsupported.` rather than `e.input.` for
+        exactly that reason — nothing is wrong with the response.
     Both device-authentication paths ship, and only one of them is proved = decision:
       id: we2svj
       why: >
