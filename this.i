@@ -287,6 +287,23 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         arises only when an issuer uses a non-preferred CBOR length encoding. Tradeoff: if a real
         issuer ever does, we refuse a credential that is arguably valid, and the fix is the
         machinery we declined to build.
+    A wallet's own account of what it could not return is reported, never acted on = decision:
+      id: gysltj
+      why: >
+        `DeviceResponse.documentErrors` and a document's `errors` map are decoded and carried into
+        the evidence record, and neither changes a verdict. They are the wallet's statement about
+        what it could not supply — a whole document type it does not hold, or an element it could
+        not produce — and that is testimony rather than evidence: unsigned, outside everything the
+        issuer committed to, and chosen by the same party that chose what to send. Reporting it is
+        worth doing because it is the only thing that distinguishes an element a holder declined to
+        reveal from one the wallet says it could not provide, which is @r2p4g3's own distinction one
+        level up; acting on it would be letting an unauthenticated field steer a verdict. Chose to
+        make the difference structural rather than a matter of care: the errors sit in their own
+        section of the record, under a heading that says whose word it is, instead of being folded
+        into the disclosure counts where a reader would take them for something the issuer said.
+        Recorded because both Multipaz and its own deprecated parser carry these fields as data
+        without cross-checking them, so "we parse them and do nothing" looks like an unfinished
+        implementation unless the doing-nothing is written down as the decision it is.
     Withheld is not absent, and the verdict must be able to tell them apart = constraint:
       id: r2p4g3
       why: >
