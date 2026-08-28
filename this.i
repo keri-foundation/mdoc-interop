@@ -114,6 +114,33 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    A self-signed top reaches an anchor only by being one, byte for byte = decision:
+      id: s34u7x
+      why: >
+        An anchor is selected by matching the top supplied certificate's *issuer* name against an
+        anchor's subject name — except when the chain already ends in a self-signed certificate, in
+        which case the anchor must be that certificate exactly, compared on its encoded bytes.
+        Chose the byte comparison over the obvious name match because a name match alone lets a
+        response carry its own self-signed root bearing a trusted authority's distinguished name and
+        be believed: the names would agree, the chain would validate internally, and the anchor set
+        would have contributed nothing. Distinguished names are chosen by whoever issues the
+        certificate, so they are an index into the anchor set and never the decision. Tradeoff: two
+        anchors that are the same authority with a re-issued root are two different anchors here,
+        and a caller rotating a root must supply both during the overlap.
+    We enforce the profile constraints two sources agree on, and no more = decision:
+      id: 26tgnu
+      why: >
+        The document signer must carry extended key usage 1.0.18013.5.1.2 and must not be valid for
+        more than 457 days; an anchor must not be valid for more than 20 years. Those come from
+        walt.id's IsoConstants.kt, which enforces them as constants, and the 457-day and 20-year
+        figures are corroborated by walt.id quoting the specification's own rationale. Deliberately
+        *not* enforced: that the extension be marked critical. Annex D's certificate does mark it
+        critical, but one conforming sample plus one implementation that does not check is not
+        enough to refuse a real credential on, and the costs are asymmetric — an over-strict
+        verifier rejects mDLs from issuers we want to accept, and the only way to find out is in
+        production. Recorded rather than left as an oversight because the gap is deliberate and
+        someone will otherwise close it as a bug; tick 47qf carries what would settle it, which is
+        Annex B and costs CHF 227 or a read of the WG10 working draft.
     An element's digest covers its wrapper, and we prove we can reproduce it = decision:
       id: hqkuhi
       why: >
