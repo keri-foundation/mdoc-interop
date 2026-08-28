@@ -98,6 +98,27 @@ object Evidence {
             })
         }
 
+        // Under a heading that says whose word it is (@gysltj). Deliberately not folded into the
+        // disclosure counts above, where a reader would take it for something the issuer said.
+        verdict.walletReported?.let { reported ->
+            put("walletReported", buildJsonObject {
+                putJsonArrayOf("documentErrors", reported.documentErrors.map { entry ->
+                    buildJsonObject { entry.forEach { (docType, code) -> put(docType, code) } }
+                })
+                putJsonArrayOf("elementErrors", reported.elementErrors.entries.sortedBy { it.key }.map { ns ->
+                    buildJsonObject {
+                        put("namespace", ns.key)
+                        putJsonArrayOf("elements", ns.value.entries.sortedBy { it.key }.map {
+                            buildJsonObject {
+                                put("identifier", it.key)
+                                put("code", it.value)
+                            }
+                        })
+                    }
+                })
+            })
+        }
+
         put("device", buildJsonObject {
             val device = verdict.device
             put("authenticated", device != null)

@@ -35,15 +35,23 @@ internal object Build {
         version: DataItem = "1.0".toDataItem(),
         status: DataItem = 0L.toDataItem(),
         documents: DataItem = array(document()),
-    ): ByteArray = encode(map("version" to version, "documents" to documents, "status" to status))
+        documentErrors: DataItem? = null,
+    ): ByteArray {
+        val entries = mutableListOf("version" to version, "documents" to documents)
+        if (documentErrors != null) entries += "documentErrors" to documentErrors
+        entries += "status" to status
+        return encode(map(*entries.toTypedArray()))
+    }
 
     fun document(
         docType: DataItem = "org.iso.18013.5.1.mDL".toDataItem(),
         issuerSigned: DataItem = issuerSigned(),
         deviceSigned: DataItem? = deviceSigned(),
+        errors: DataItem? = null,
     ): DataItem {
         val entries = mutableListOf("docType" to docType, "issuerSigned" to issuerSigned)
         if (deviceSigned != null) entries += "deviceSigned" to deviceSigned
+        if (errors != null) entries += "errors" to errors
         return map(*entries.toTypedArray())
     }
 

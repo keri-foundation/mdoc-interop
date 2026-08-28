@@ -105,7 +105,12 @@ object MdocDecoder {
         val documents = (root.getOrNull("documents") as? CborArray)?.items.orEmpty()
         if (documents.isEmpty()) throw MdocCodes.NO_DOCUMENTS()
 
-        return DecodedResponse(version, status, documents.map { readDocument(it) })
+        return DecodedResponse(
+            version,
+            status,
+            documents.map { readDocument(it) },
+            readDocumentErrors(root.getOrNull("documentErrors")),
+        )
     }
 
     private fun readDocument(item: DataItem): DecodedDocument {
@@ -116,7 +121,39 @@ object MdocDecoder {
             docType = item.tstr("docType"),
             issuerSigned = readIssuerSigned(issuerSignedItem),
             deviceSigned = item.getOrNull("deviceSigned")?.let { readDeviceSigned(it) },
+            errors = readElementErrors(item.getOrNull("errors")),
         )
+    }
+
+    /** `documentErrors: [+ {DocType => ErrorCode}]`, refused rather than skipped when misshapen. */
+    private fun readDocumentErrors(item: DataItem?): List<Map<String, Long>> {
+        if (item == null) return emptyList()
+        if (item !is CborArray) malformed("documentErrors is not an array")
+        return item.items.map { entry ->
+            if (entry !is CborMap) malformed("a documentErrors entry is not a map")
+            entry.items.entries.associate { (docType, code) ->
+                if (docType !is Tstr) malformed("a documentErrors key is not a document type")
+                val value = code.asNumberOrNull()
+                    ?: malformed("the documentErrors code for ${docType.value} is not a number")
+                docType.value to value
+            }
+        }
+    }
+
+    /** `errors: {+ NameSpace => {+ DataElementIdentifier => ErrorCode}}`. */
+    private fun readElementErrors(item: DataItem?): Map<String, Map<String, Long>> {
+        if (item == null) return emptyMap()
+        if (item !is CborMap) malformed("a document's errors is not a map")
+        return item.items.entries.associate { (namespace, elements) ->
+            if (namespace !is Tstr) malformed("an errors namespace is not a text string")
+            if (elements !is CborMap) malformed("errors for ${namespace.value} is not a map")
+            namespace.value to elements.items.entries.associate { (element, code) ->
+                if (element !is Tstr) malformed("an errors key in ${namespace.value} is not an element")
+                val value = code.asNumberOrNull()
+                    ?: malformed("the errors code for ${element.value} is not a number")
+                element.value to value
+            }
+        }
     }
 
     private fun readIssuerSigned(item: DataItem): IssuerSigned {

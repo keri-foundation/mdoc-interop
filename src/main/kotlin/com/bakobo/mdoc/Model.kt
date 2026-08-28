@@ -18,12 +18,27 @@ class DecodedResponse internal constructor(
     val version: String,
     val status: Long,
     val documents: List<DecodedDocument>,
+    /**
+     * Document types the wallet says it could not return at all, each with the error code it gave.
+     *
+     * The wallet's own account, not the issuer's: unsigned and outside everything anyone committed
+     * to. Reported, never acted on (`this.i` @gysltj).
+     */
+    val documentErrors: List<Map<String, Long>> = emptyList(),
 )
 
 class DecodedDocument internal constructor(
     val docType: String,
     val issuerSigned: IssuerSigned,
     val deviceSigned: DeviceSigned?,
+    /**
+     * Elements the wallet says it could not provide, by namespace, each with its error code.
+     *
+     * The same testimony as [DecodedResponse.documentErrors] at element granularity, and the only
+     * thing that distinguishes an element a holder declined to reveal from one the wallet could not
+     * produce. Reported, never acted on (@gysltj).
+     */
+    val errors: Map<String, Map<String, Long>> = emptyMap(),
 )
 
 class IssuerSigned internal constructor(

@@ -37,6 +37,7 @@ object MdocVerifier {
         var disclosures: Disclosures? = null
         var signer: TrustedSigner? = null
         var validity: Validity? = null
+        var walletReported: WalletReported? = null
 
         suspend fun <T> step(name: String, block: suspend () -> T): T? = try {
             val value = block()
@@ -48,7 +49,8 @@ object MdocVerifier {
         }
 
         fun refused() = Verdict(
-            false, checks + notRun(checks), request, document, mso, disclosures, signer, validity, null,
+            false, checks + notRun(checks), request, document, mso, disclosures, signer, validity,
+            null, walletReported,
         )
 
         val response = step(DECODED) { MdocDecoder.decode(request.deviceResponse, request.limits) }
@@ -67,6 +69,7 @@ object MdocVerifier {
         }
         checks += CheckRecord(SINGLE_DOCUMENT, CheckOutcome.PASSED, null)
         document = response.documents.single()
+        walletReported = WalletReported(response.documentErrors, document.errors)
 
         val issuerAuth = step(ISSUER_SIGNATURE) { IssuerAuthVerifier.verify(document) }
             ?: return refused()
@@ -105,6 +108,7 @@ object MdocVerifier {
             signer = signer,
             validity = validity,
             device = device,
+            walletReported = walletReported,
         )
     }
 
@@ -147,6 +151,16 @@ class VerificationRequest(
     val limits: DecodeLimits = DecodeLimits.DEFAULT,
 )
 
+/**
+ * The wallet's own account of what it could not return.
+ *
+ * Separated from everything else in the verdict because it is the one part no signature covers.
+ */
+class WalletReported internal constructor(
+    val documentErrors: List<Map<String, Long>>,
+    val elementErrors: Map<String, Map<String, Long>>,
+)
+
 enum class CheckOutcome { PASSED, REFUSED, NOT_RUN }
 
 class CheckRecord internal constructor(
@@ -168,6 +182,8 @@ class Verdict internal constructor(
     val signer: TrustedSigner?,
     val validity: Validity?,
     val device: DeviceAuthentication?,
+    /** What the wallet said it could not supply. Testimony, not evidence (@gysltj). */
+    val walletReported: WalletReported?,
 ) {
     /** The refusal that stopped the sequence, if one did. */
     val refusal: Refusal? get() = checks.firstOrNull { it.outcome == CheckOutcome.REFUSED }?.refusal
