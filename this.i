@@ -279,6 +279,24 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         count total over reporting only what verified, because "six elements verified" is true of
         both a credential attesting six and one attesting seventeen, and only one of those is what
         a relying party thinks it is being told.
+    Multipaz appears nowhere in our public surface = decision:
+      id: k2zruo
+      why: >
+        A disclosed element's value is an `MdocValue` of ours rather than Multipaz's `DataItem`, and
+        the security object's device key is internal. Chose that over the cheaper alternative of
+        re-exporting the parsed types, because @lggyhp says Multipaz supplies primitives and does not
+        appear in what we promise — and it was appearing: reading a verified element required
+        depending on Multipaz's CBOR classes, so a minor release of a wallet SDK could have broken a
+        consumer of ours. The review panel found this (DX-F5) while the only consumer was the CLI,
+        which crosses a process boundary and never sees a Kotlin type at all, so the leak cost
+        nothing yet and would have cost a great deal the first time anything on the JVM linked us
+        directly. `MdocValue` carries the CBOR bytes and the diagnostic rendering, plus accessors
+        for the shapes an mdoc element actually takes — text, number, boolean, byte string, full
+        date. Rejected converting values to JSON-ish Kotlin types instead: an element can be a
+        tagged date or a nested structure, and flattening those would lose the distinction the
+        issuer signed, which is the same reason the evidence record emits diagnostic notation.
+        Tradeoff: a consumer wanting something we did not anticipate must decode `encoded` itself,
+        and we now own a type whose accessor set will grow.
     Verification is suspend, because the primitives are = decision:
       id: 2aimcr
       why: >
