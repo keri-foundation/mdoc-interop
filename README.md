@@ -70,6 +70,10 @@ first use.
 `check` runs the tests and `koverVerify`, which enforces 100% branch coverage. The gate is wired
 into `check` rather than into CI alone, so it fires on every local run.
 
+**Nothing is published as an artifact**, deliberately — see [`this.i`](this.i) @fbjawo. Call the
+CLI, which is the integration this library is built for; a JVM consumer builds from source until
+something on the JVM actually needs to link it.
+
 If `gradlew` reports that it cannot find a Java installation matching `languageVersion=25`, you
 have a JRE rather than a JDK — `java` alone is not enough, the toolchain needs `javac`:
 
