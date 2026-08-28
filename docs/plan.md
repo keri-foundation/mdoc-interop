@@ -212,6 +212,12 @@ registered per `dev/standards/error-codes.md`.
 
 ---
 
+## What comes next
+
+[`tranche-2-2026-08-28.md`](tranche-2-2026-08-28.md) records what two other open-source verifiers
+check that this one does not, and what vendorable test material exists beyond Annex D. Seven items,
+each carrying a tick; the largest is that `deviceKeyInfo.keyAuthorizations` is not enforced.
+
 ## What this plan does not cover
 
 - **Outbound minting of ephemeral mdocs**. It needs an IACA, and `interop`'s
@@ -221,7 +227,11 @@ registered per `dev/standards/error-codes.md`.
   living in it (@ue3o4e).
 - **Trust-anchor sourcing.** Where the IACA anchors come from — AAMVA's VICAL, Austroads', or a self-published one — is `interop` ticks `2tdj` and `3dsq`. This repo takes anchors as input and
   has no opinion about their provenance.
-- **Revocation.** ISO 18013-5 first edition has none; the second edition adds an Attestation Status
-  List and a Revocation List and is at DIS with a target of 2026-11-30 that has already slipped
-  more than once (`interop` tick `54cy`). Short validity windows are the only mechanism available
-  in the edition that EU law actually binds.
+- **Revocation.** The second edition adds an Attestation Status List and a Revocation List and is at
+  DIS with a target of 2026-11-30 that has already slipped more than once (`interop` tick `54cy`).
+  ⚠ This plan previously said the first edition has no revocation mechanism at all; that claim is
+  withdrawn. `spruceid/isomdl` cites ISO 18013-5 **Table B.10** for a CRL-distribution-point profile
+  on IACA and DS certificates in the first edition. Nobody here has read Annex B — it is the
+  paywalled text — so that is one implementation's citation and not a fact, but it is enough to stop
+  asserting the negative. Tick `6my2`; settle it on the same read of Annex B that settles `47qf`.
+  Either way, short validity windows remain what this verifier relies on.
