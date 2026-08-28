@@ -265,6 +265,22 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         and no root above it, so chain-to-anchor has no known answer to be tested against and
         arrives at M4 on a locally minted chain. Until then the evidence record must say which of
         the two it has, and never imply the other.
+    A test that does not run is worse than a test that fails = constraint:
+      id: 6v2kkb
+      why: >
+        Every `@Test` declares an explicit `: Unit` return, enforced by a test over the test sources
+        rather than by review. Kotlin infers an expression-bodied function's return type from its
+        last expression, and JUnit 5 declines to run a test method that returns a value — with no
+        failure, no skip, and no warning. Three tests were silently absent for a day before the
+        count was reconciled against the source, and they were the *acceptance* tests: exactly-457
+        days accepted, a calendar-twenty-year anchor accepted, a security object signed inside its
+        certificate's window accepted. That is not a coincidence — an acceptance test ends by
+        calling the thing under test and returning its result, while a refusal test ends in an
+        assertion returning Unit. So the failure mode selects precisely for the tests that guard
+        against over-strictness, which is the error @26tgnu says only production reveals. Branch
+        coverage did not notice, because refusal tests reach the same lines from the other side.
+        Chose a syntactic rule over vigilance because the whole class is then impossible rather than
+        three instances of it being fixed.
     Correctness is proved against the standard, not against ourselves = decision:
       id: a7dett
       why: >
