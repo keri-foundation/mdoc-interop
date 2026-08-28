@@ -29,7 +29,7 @@ class CliTest {
     }
 
     @Test
-    fun `a credential that verifies exits zero and prints its evidence record`() = runBlocking {
+    fun `a credential that verifies exits zero and prints its evidence record`(): Unit = runBlocking {
         val (response, anchor) = fixture()
         val result = Cli.run(arrayOf("--response", response, "--anchor", anchor, "--at", "2020-09-01T00:00:00Z"))
         assertEquals(Cli.EXIT_VERIFIED, result.exitCode)
@@ -38,7 +38,7 @@ class CliTest {
     }
 
     @Test
-    fun `a credential that is refused exits one and still prints its evidence record`() = runBlocking {
+    fun `a credential that is refused exits one and still prints its evidence record`(): Unit = runBlocking {
         // The refusal is the product here as much as the pass is: a caller gets a code to branch on
         // and a record saying which check declined.
         val (response, anchor) = fixture()
@@ -49,7 +49,7 @@ class CliTest {
     }
 
     @Test
-    fun `several anchors may be given, and the right one is found`() = runBlocking {
+    fun `several anchors may be given, and the right one is found`(): Unit = runBlocking {
         val (response, anchor) = fixture()
         val other = file("other.der", Signed.chain().root.encoded.toByteArray())
         val result = Cli.run(
@@ -59,7 +59,7 @@ class CliTest {
     }
 
     @Test
-    fun `a presentation with device authentication verifies end to end through the CLI`() = runBlocking {
+    fun `a presentation with device authentication verifies end to end through the CLI`(): Unit = runBlocking {
         val minted = Signed.chain()
         val presented = Signed.presented(minted)
         val key = presented.readerKey as org.multipaz.crypto.EcPrivateKeyDoubleCoordinate
@@ -77,7 +77,7 @@ class CliTest {
     }
 
     @Test
-    fun `a transcript without a reader key reaches the device check and refuses there`() = runBlocking {
+    fun `a transcript without a reader key reaches the device check and refuses there`(): Unit = runBlocking {
         // Not a usage error: the caller asked for device authentication and supplied a session, so
         // the sequence runs and stops at the one check it cannot make. The evidence record says so.
         val minted = Signed.chain()
@@ -105,7 +105,7 @@ class CliTest {
     }
 
     @Test
-    fun `the moment to judge against has no default, so omitting it is an error`() = runBlocking {
+    fun `the moment to judge against has no default, so omitting it is an error`(): Unit = runBlocking {
         val (response, anchor) = fixture()
         val result = Cli.run(arrayOf("--response", response, "--anchor", anchor))
         assertEquals(Cli.EXIT_USAGE, result.exitCode)
@@ -113,7 +113,7 @@ class CliTest {
     }
 
     @Test
-    fun `each missing or malformed argument is named`() = runBlocking {
+    fun `each missing or malformed argument is named`(): Unit = runBlocking {
         val (response, anchor) = fixture()
         val cases = listOf(
             arrayOf("--anchor", anchor, "--at", "2020-09-01T00:00:00Z") to "--response",
@@ -132,7 +132,7 @@ class CliTest {
     }
 
     @Test
-    fun `a file that is not there is a usage error naming which one`() = runBlocking {
+    fun `a file that is not there is a usage error naming which one`(): Unit = runBlocking {
         val (_, anchor) = fixture()
         val result = Cli.run(
             arrayOf("--response", "${dir.absolutePath}/absent.cbor", "--anchor", anchor, "--at", "2020-09-01T00:00:00Z"),
@@ -142,7 +142,7 @@ class CliTest {
     }
 
     @Test
-    fun `a directory given where a file was expected is refused`() = runBlocking {
+    fun `a directory given where a file was expected is refused`(): Unit = runBlocking {
         val (_, anchor) = fixture()
         val result = Cli.run(
             arrayOf("--response", dir.absolutePath, "--anchor", anchor, "--at", "2020-09-01T00:00:00Z"),
@@ -151,7 +151,7 @@ class CliTest {
     }
 
     @Test
-    fun `an unreadable anchor is a usage error rather than a refusal`() = runBlocking {
+    fun `an unreadable anchor is a usage error rather than a refusal`(): Unit = runBlocking {
         // It never reached the sequence, so there is no evidence record behind it, and reporting
         // one would be reporting checks that never ran.
         val (response, _) = fixture()
@@ -164,7 +164,7 @@ class CliTest {
     // ---------- the session, and the file door ----------
 
     @Test
-    fun `a reader key of the wrong length is named as such`() = runBlocking {
+    fun `a reader key of the wrong length is named as such`(): Unit = runBlocking {
         val (response, anchor) = fixture()
         val transcript = file("transcript.cbor", hexBytes("d81846d8184301020348"))
         val key = file("key.bin", ByteArray(10))
@@ -179,7 +179,7 @@ class CliTest {
     }
 
     @Test
-    fun `a file past its bound is refused, and never held in memory whole`() = runBlocking {
+    fun `a file past its bound is refused, and never held in memory whole`(): Unit = runBlocking {
         val (response, _) = fixture()
         val huge = file("huge.der", ByteArray(TrustAnchors.MAX_ANCHOR_BYTES + 1))
         val result = Cli.run(arrayOf("--response", response, "--anchor", huge, "--at", "2020-09-01T00:00:00Z"))

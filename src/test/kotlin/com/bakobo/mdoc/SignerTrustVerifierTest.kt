@@ -65,7 +65,7 @@ class SignerTrustVerifierTest {
     // ---------- the happy path ----------
 
     @Test
-    fun `a signer whose chain reaches a supplied anchor is trusted`() = runBlocking {
+    fun `a signer whose chain reaches a supplied anchor is trusted`(): Unit = runBlocking {
         val minted = Signed.chain()
         val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
         val trusted = SignerTrustVerifier.verify(auth, anchors(minted.root.encoded.toByteArray()), judged)
@@ -75,7 +75,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `a chain that already carries its root is not given a second copy of it`() = runBlocking {
+    fun `a chain that already carries its root is not given a second copy of it`(): Unit = runBlocking {
         val minted = Signed.chain()
         val auth = authFor(
             listOf(minted.signer.encoded.toByteArray(), minted.root.encoded.toByteArray()),
@@ -85,7 +85,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `the right anchor is picked out of a set that holds several`() = runBlocking {
+    fun `the right anchor is picked out of a set that holds several`(): Unit = runBlocking {
         val minted = Signed.chain()
         val other = Signed.chain()
         val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
@@ -99,7 +99,7 @@ class SignerTrustVerifierTest {
     // ---------- @s34u7x: a name is an index, never the decision ----------
 
     @Test
-    fun `a self-signed root under a trusted authority's name is not trusted`() = runBlocking {
+    fun `a self-signed root under a trusted authority's name is not trusted`(): Unit = runBlocking {
         // The impostor's root carries the same distinguished name as the real anchor. A verifier
         // that matched on the name would validate the chain internally and believe it, and the
         // anchor set would have contributed nothing at all.
@@ -118,7 +118,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `a chain that names an authority we hold no anchor for is refused as untrusted`() =
+    fun `a chain that names an authority we hold no anchor for is refused as untrusted`(): Unit =
         runBlocking {
             val minted = Signed.chain()
             val strangerKey = Signed.key()
@@ -130,7 +130,7 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `two anchors sharing one name are both tried, so a rotated root still verifies`() =
+    fun `two anchors sharing one name are both tried, so a rotated root still verifies`(): Unit =
         runBlocking {
             // Distinguished names are not unique. An authority that rotates its root has two
             // anchors with one name, and a verifier that tried only the first would refuse a valid
@@ -146,7 +146,7 @@ class SignerTrustVerifierTest {
     // ---------- the certificate profile ----------
 
     @Test
-    fun `a signer with no document-signer extended key usage is refused`() = runBlocking {
+    fun `a signer with no document-signer extended key usage is refused`(): Unit = runBlocking {
         val minted = Signed.chain(eku = null)
         val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
         val e = refuse(auth, anchors(minted.root.encoded.toByteArray()))
@@ -154,7 +154,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `a signer carrying some other extended key usage is refused`() = runBlocking {
+    fun `a signer carrying some other extended key usage is refused`(): Unit = runBlocking {
         val minted = Signed.chain(eku = "1.3.6.1.5.5.7.3.1")   // TLS server authentication
         val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
         val e = refuse(auth, anchors(minted.root.encoded.toByteArray()))
@@ -162,7 +162,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `a signer valid for longer than 457 days is refused, and the refusal names both numbers`() =
+    fun `a signer valid for longer than 457 days is refused, and the refusal names both numbers`(): Unit =
         runBlocking {
             val minted = Signed.chain(
                 signerNotAfter = Instant.parse("2020-01-01T00:00:00Z")
@@ -176,7 +176,7 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `a signer valid for exactly 457 days is accepted, so the bound is not off by one`() =
+    fun `a signer valid for exactly 457 days is accepted, so the bound is not off by one`(): Unit =
         runBlocking {
             val minted = Signed.chain(
                 signerNotAfter = Instant.parse("2020-01-01T00:00:00Z")
@@ -187,7 +187,25 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `an anchor valid for longer than twenty years is refused as the anchor's problem`() =
+    fun `an anchor issued for a calendar twenty years is accepted, leap days and all`(): Unit =
+        runBlocking {
+            // Measured against the real AAMVA trust list on 2026-08-28: the AAMVA DTS Root CA runs
+            // 2023-03-31 to 2043-03-31, which is 7305 days rather than 7300, because twenty
+            // calendar years contains five leap days. A ceiling written as 20 * 365 refuses the
+            // root of the entire US mDL trust service, and nothing in our own minted fixtures would
+            // ever have shown it -- they were all built by adding a round number of days.
+            // 2020-01-01 to 2040-01-01 is the same 7305 days as AAMVA's root, and unlike AAMVA's
+            // it contains the instant these tests judge against.
+            val minted = Signed.chain(
+                rootNotBefore = Instant.parse("2020-01-01T00:00:00Z"),
+                rootNotAfter = Instant.parse("2040-01-01T00:00:00Z"),
+            )
+            val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
+            SignerTrustVerifier.verify(auth, anchors(minted.root.encoded.toByteArray()), judged)
+        }
+
+    @Test
+    fun `an anchor valid for longer than twenty years is refused as the anchor's problem`(): Unit =
         runBlocking {
             val minted = Signed.chain(
                 rootNotAfter = Instant.parse("2020-01-01T00:00:00Z")
@@ -199,7 +217,7 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `an extended key usage extension that is not a sequence leaves the signer unmarked`() =
+    fun `an extended key usage extension that is not a sequence leaves the signer unmarked`(): Unit =
         runBlocking {
             // Fail closed rather than guessing: an extension we cannot read is an extension that
             // does not say what we needed it to say.
@@ -215,7 +233,7 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `when several same-named anchors all fail, the first reason is the one reported`() =
+    fun `when several same-named anchors all fail, the first reason is the one reported`(): Unit =
         runBlocking {
             // Two decoys sharing the real issuer's name, neither of which signed anything here.
             // Both are tried, and the refusal is the first failure rather than the last.
@@ -228,7 +246,7 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `when several same-named anchors are all out of profile, that is what is reported`() =
+    fun `when several same-named anchors are all out of profile, that is what is reported`(): Unit =
         runBlocking {
             val minted = Signed.chain()
             val long = kotlin.time.Duration.parse("8000d")
@@ -243,7 +261,7 @@ class SignerTrustVerifierTest {
     // ---------- path validation, each failure by its own code ----------
 
     @Test
-    fun `a certificate past its window at the judged instant is refused as expired`() = runBlocking {
+    fun `a certificate past its window at the judged instant is refused as expired`(): Unit = runBlocking {
         val minted = Signed.chain()
         val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
         val e = refuse(auth, anchors(minted.root.encoded.toByteArray()), Instant.parse("2024-01-01T00:00:00Z"))
@@ -252,7 +270,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `a certificate not yet in its window at the judged instant is refused as not yet valid`() =
+    fun `a certificate not yet in its window at the judged instant is refused as not yet valid`(): Unit =
         runBlocking {
             val minted = Signed.chain()
             val auth = authFor(listOf(minted.signer.encoded.toByteArray()))
@@ -261,7 +279,7 @@ class SignerTrustVerifierTest {
         }
 
     @Test
-    fun `a signer not actually issued by the anchor is refused`() = runBlocking {
+    fun `a signer not actually issued by the anchor is refused`(): Unit = runBlocking {
         // Same names, different keys: the chain links by name and fails by signature.
         val real = Signed.chain()
         val impostorKey = Signed.key()
@@ -303,7 +321,7 @@ class SignerTrustVerifierTest {
     }
 
     @Test
-    fun `a certificate that is not a certificate authority may not have issued the one below it`() =
+    fun `a certificate that is not a certificate authority may not have issued the one below it`(): Unit =
         runBlocking {
             // Two document signers stacked: the upper one has no CA basic constraints.
             val minted = Signed.chain()
@@ -324,13 +342,13 @@ class SignerTrustVerifierTest {
     // ---------- what is left of x5chain itself ----------
 
     @Test
-    fun `a chain with nothing in it is refused for having no signer`() = runBlocking {
+    fun `a chain with nothing in it is refused for having no signer`(): Unit = runBlocking {
         val set = anchors(Signed.chain().root.encoded.toByteArray())
         assertEquals("e.input.missing.mdoc.signer.f", refuse(authFor(emptyList()), set).error.code)
     }
 
     @Test
-    fun `an unreadable leaf and an unreadable certificate above it are told apart`() = runBlocking {
+    fun `an unreadable leaf and an unreadable certificate above it are told apart`(): Unit = runBlocking {
         val minted = Signed.chain()
         val set = anchors(minted.root.encoded.toByteArray())
         assertEquals(
@@ -349,7 +367,7 @@ class SignerTrustVerifierTest {
     // ---------- the one thing Annex D can still say here ----------
 
     @Test
-    fun `ISO's own document signer satisfies the profile this milestone enforces`() = runBlocking {
+    fun `ISO's own document signer satisfies the profile this milestone enforces`(): Unit = runBlocking {
         // Not a chain test -- there is no root to chain to. It is a check that the rules we enforce
         // are rules a real, standard-published certificate actually meets, which is the cheapest
         // guard there is against having invented a profile nobody conforms to.

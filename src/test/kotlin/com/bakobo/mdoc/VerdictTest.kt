@@ -40,7 +40,7 @@ class VerdictTest {
     // ---------- a verdict accounts for the whole sequence ----------
 
     @Test
-    fun `a credential that passes every check reports every check`() = runBlocking {
+    fun `a credential that passes every check reports every check`(): Unit = runBlocking {
         val verdict = MdocVerifier.verify(request(Signed.chain()))
         assertTrue(verdict.verified)
         assertEquals(MdocVerifier.ORDER, verdict.checks.map { it.name }, "checks run in the stated order")
@@ -57,7 +57,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `a refusal stops the sequence, and everything after it is recorded as never having run`() =
+    fun `a refusal stops the sequence, and everything after it is recorded as never having run`(): Unit =
         runBlocking {
             // Judged a year past the credential's window: the first five checks hold, the sixth
             // refuses, and the seventh never happens.
@@ -74,7 +74,7 @@ class VerdictTest {
         }
 
     @Test
-    fun `a refusal at the very first check still accounts for all seven`() = runBlocking {
+    fun `a refusal at the very first check still accounts for all seven`(): Unit = runBlocking {
         val minted = Signed.chain()
         val verdict = MdocVerifier.verify(request(minted, response = byteArrayOf(0x1C)))
         assertEquals(false, verdict.verified)
@@ -84,7 +84,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `more than one document is refused rather than silently reduced to the first`() = runBlocking {
+    fun `more than one document is refused rather than silently reduced to the first`(): Unit = runBlocking {
         val minted = Signed.chain()
         val two = Signed.responseBytes(minted, documentCount = 2)
         val verdict = MdocVerifier.verify(request(minted, response = two))
@@ -93,7 +93,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `device authentication, when asked for and failing, refuses the whole verdict`() = runBlocking {
+    fun `device authentication, when asked for and failing, refuses the whole verdict`(): Unit = runBlocking {
         val minted = Signed.chain()
         val session = SessionContext.of(hex(AnnexD.ISO_18013_5_ANNEX_D_SESSION_TRANSCRIPT_BYTES))
         val verdict = MdocVerifier.verify(request(minted, session = session))
@@ -103,7 +103,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `a device MAC that verifies is reported as the method it was`() = runBlocking {
+    fun `a device MAC that verifies is reported as the method it was`(): Unit = runBlocking {
         val minted = Signed.chain()
         val presented = Signed.presented(minted)
         val verdict = MdocVerifier.verify(
@@ -121,7 +121,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `a device signature that verifies is reported as a signature, not as a MAC`() = runBlocking {
+    fun `a device signature that verifies is reported as a signature, not as a MAC`(): Unit = runBlocking {
         val minted = Signed.chain()
         val presented = Signed.presented(minted, useSignature = true)
         val verdict = MdocVerifier.verify(
@@ -139,7 +139,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `a broken issuer signature refuses at the signature check`() = runBlocking {
+    fun `a broken issuer signature refuses at the signature check`(): Unit = runBlocking {
         val minted = Signed.chain()
         val bytes = Signed.responseBytes(minted, corruptSignature = true)
         val verdict = MdocVerifier.verify(request(minted, response = bytes))
@@ -148,7 +148,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `a digest that does not match refuses at the element check, keeping what came before it`() =
+    fun `a digest that does not match refuses at the element check, keeping what came before it`(): Unit =
         runBlocking {
             val minted = Signed.chain()
             val bytes = Signed.responseBytes(minted, corruptFirstDigest = true)
@@ -164,7 +164,7 @@ class VerdictTest {
     // ---------- the evidence record ----------
 
     @Test
-    fun `the evidence record says what was checked, what was shown, and what was withheld`() =
+    fun `the evidence record says what was checked, what was shown, and what was withheld`(): Unit =
         runBlocking {
             val verdict = MdocVerifier.verify(request(Signed.chain()))
             val evidence = Evidence.of(verdict)
@@ -187,7 +187,7 @@ class VerdictTest {
         }
 
     @Test
-    fun `a refusal in the record carries its code, its retryability and its hint`() = runBlocking {
+    fun `a refusal in the record carries its code, its retryability and its hint`(): Unit = runBlocking {
         val verdict = MdocVerifier.verify(request(Signed.chain(), at = Instant.parse("2021-01-01T00:00:00Z")))
         val refused = Evidence.of(verdict)["checks"]!!.jsonArray
             .map { it.jsonObject }
@@ -199,7 +199,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `the record never echoes the credential back at its reader`() = runBlocking {
+    fun `the record never echoes the credential back at its reader`(): Unit = runBlocking {
         val minted = Signed.chain()
         val bytes = Signed.responseBytes(minted)
         val rendered = Evidence.render(MdocVerifier.verify(request(minted, response = bytes)))
@@ -210,7 +210,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `an unverified verdict renders without the sections it has no answer for`() = runBlocking {
+    fun `an unverified verdict renders without the sections it has no answer for`(): Unit = runBlocking {
         val minted = Signed.chain()
         val evidence = Evidence.of(MdocVerifier.verify(request(minted, response = byteArrayOf(0x1C))))
         assertEquals(false, evidence.containsKey("signer"))
@@ -221,7 +221,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `the rendered record is valid JSON a caller can parse`() = runBlocking {
+    fun `the rendered record is valid JSON a caller can parse`(): Unit = runBlocking {
         val rendered = Evidence.render(MdocVerifier.verify(request(Signed.chain())))
         assertTrue(rendered.trimStart().startsWith("{"))
         assertTrue(rendered.contains("\"signer\""))
@@ -229,7 +229,7 @@ class VerdictTest {
     }
 
     @Test
-    fun `an untrusted signer refuses at the trust check, not before it`() = runBlocking {
+    fun `an untrusted signer refuses at the trust check, not before it`(): Unit = runBlocking {
         // Signed by a real document signer whose root we were not given. Everything about the
         // response is internally consistent; the only thing wrong with it is whose it is.
         val minted = Signed.chain()
@@ -248,7 +248,7 @@ class VerdictTest {
     // ---------- the arithmetic holds on ISO's own credential too ----------
 
     @Test
-    fun `the Annex D credential reaches the trust question and stops there`() = runBlocking {
+    fun `the Annex D credential reaches the trust question and stops there`(): Unit = runBlocking {
         // It cannot be verified end to end: ISO published no root above CN=utopia ds (plan.md).
         // What the sequence should do is get that far and say so precisely.
         val minted = Signed.chain()

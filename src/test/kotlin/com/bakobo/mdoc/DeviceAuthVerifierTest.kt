@@ -56,7 +56,7 @@ class DeviceAuthVerifierTest {
     // ---------- the ISO known answer ----------
 
     @Test
-    fun `ISO's device MAC verifies from ISO's ephemeral reader key and session transcript`() =
+    fun `ISO's device MAC verifies from ISO's ephemeral reader key and session transcript`(): Unit =
         runBlocking {
             val (doc, mso) = annexD()
             val result = DeviceAuthVerifier.verify(doc, mso, session())
@@ -65,7 +65,7 @@ class DeviceAuthVerifierTest {
         }
 
     @Test
-    fun `a different session transcript does not verify, which is the whole point of it`() =
+    fun `a different session transcript does not verify, which is the whole point of it`(): Unit =
         runBlocking {
             // Replay: the same response, presented into a different session. If this passed, a
             // captured presentation would be reusable against any other relying party.
@@ -78,7 +78,7 @@ class DeviceAuthVerifierTest {
         }
 
     @Test
-    fun `another reader's ephemeral key does not verify`() = runBlocking {
+    fun `another reader's ephemeral key does not verify`(): Unit = runBlocking {
         val (doc, mso) = annexD()
         val stranger = Crypto.createEcPrivateKey(EcCurve.P256)
         val e = assertFailsWith<Refusal> {
@@ -88,7 +88,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `altering the device-signed namespaces breaks the MAC`() = runBlocking {
+    fun `altering the device-signed namespaces breaks the MAC`(): Unit = runBlocking {
         val (doc, mso) = annexD()
         val tampered = DecodedDocument(
             docType = doc.docType,
@@ -119,7 +119,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `presenting the document as another docType breaks the MAC`() = runBlocking {
+    fun `presenting the document as another docType breaks the MAC`(): Unit = runBlocking {
         val (doc, mso) = annexD()
         val relabelled = DecodedDocument("org.iso.18013.5.1.other", doc.issuerSigned, doc.deviceSigned)
         val e = assertFailsWith<Refusal> { DeviceAuthVerifier.verify(relabelled, mso, session()) }
@@ -138,7 +138,7 @@ class DeviceAuthVerifierTest {
     // ---------- the signature path, with no ISO answer to check against ----------
 
     @Test
-    fun `a device signature verifies under the key the issuer committed to`() = runBlocking {
+    fun `a device signature verifies under the key the issuer committed to`(): Unit = runBlocking {
         // Minted, and it proves only self-consistency: ISO published no signature-path vector, so
         // this cannot be a known-answer test however it is written (`this.i` @a7dett).
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
@@ -150,7 +150,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a device signature made by another key is refused`() = runBlocking {
+    fun `a device signature made by another key is refused`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(Crypto.createEcPrivateKey(EcCurve.P256))
         val e = assertFailsWith<Refusal> {
@@ -160,7 +160,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a device signature that is not well-formed is refused`() = runBlocking {
+    fun `a device signature that is not well-formed is refused`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(deviceKey, signature = ByteArray(63))
         val e = assertFailsWith<Refusal> {
@@ -170,7 +170,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a device signature algorithm we do not verify is unsupported`() = runBlocking {
+    fun `a device signature algorithm we do not verify is unsupported`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(deviceKey, algorithm = -8L)
         val e = assertFailsWith<Refusal> {
@@ -180,7 +180,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a device signature with an empty protected header declares no algorithm`() = runBlocking {
+    fun `a device signature with an empty protected header declares no algorithm`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(deviceKey, protectedHeader = ByteArray(0))
         val e = assertFailsWith<Refusal> {
@@ -191,7 +191,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a protected header with no algorithm label declares none either`() = runBlocking {
+    fun `a protected header with no algorithm label declares none either`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(deviceKey, protectedHeader = Cbor.encode(mapOfLong(4L to 1L)))
         val e = assertFailsWith<Refusal> {
@@ -201,7 +201,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a protected header that is not a map declares no algorithm`() = runBlocking {
+    fun `a protected header that is not a map declares no algorithm`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(deviceKey, protectedHeader = Cbor.encode(1L.toDataItem()))
         val e = assertFailsWith<Refusal> {
@@ -211,7 +211,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a non-numeric algorithm label declares no algorithm`() = runBlocking {
+    fun `a non-numeric algorithm label declares no algorithm`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val header = org.multipaz.cbor.CborMap(
             mutableMapOf(1L.toDataItem() as DataItem to "ES256".toDataItem() as DataItem),
@@ -225,7 +225,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a protected header that is not CBOR is malformed`() = runBlocking {
+    fun `a protected header that is not CBOR is malformed`(): Unit = runBlocking {
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val doc = documentSignedBy(deviceKey, protectedHeader = byteArrayOf(0x1C))
         val e = assertFailsWith<Refusal> {
@@ -238,7 +238,7 @@ class DeviceAuthVerifierTest {
     // ---------- what has to be present at all ----------
 
     @Test
-    fun `a document with no deviceSigned is refused`() = runBlocking {
+    fun `a document with no deviceSigned is refused`(): Unit = runBlocking {
         val (doc, mso) = annexD()
         val e = assertFailsWith<Refusal> {
             DeviceAuthVerifier.verify(DecodedDocument(doc.docType, doc.issuerSigned, null), mso, session())
@@ -247,7 +247,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a deviceSigned carrying neither a MAC nor a signature is refused`() = runBlocking {
+    fun `a deviceSigned carrying neither a MAC nor a signature is refused`(): Unit = runBlocking {
         val (doc, mso) = annexD()
         val empty = DeviceSigned(doc.deviceSigned!!.nameSpacesBytes, null, null)
         val e = assertFailsWith<Refusal> {
@@ -257,7 +257,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a security object with no device key cannot support device authentication`() = runBlocking {
+    fun `a security object with no device key cannot support device authentication`(): Unit = runBlocking {
         val (doc, _) = annexD()
         val mso = IssuerAuthVerifier.verify(Signed.document(Signed.payloadOf(Signed.mso()))).mso
         val e = assertFailsWith<Refusal> { DeviceAuthVerifier.verify(doc, mso, session()) }
@@ -265,7 +265,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a device key that is not a COSE key is refused`() = runBlocking {
+    fun `a device key that is not a COSE key is refused`(): Unit = runBlocking {
         val (doc, _) = annexD()
         val info = Signed.cborMap("deviceKey" to "not a key".toDataItem())
         val mso = IssuerAuthVerifier.verify(
@@ -276,7 +276,7 @@ class DeviceAuthVerifierTest {
     }
 
     @Test
-    fun `a device authentication structure of the wrong shape is refused`() = runBlocking {
+    fun `a device authentication structure of the wrong shape is refused`(): Unit = runBlocking {
         val (doc, mso) = annexD()
         for ((mac, fragment) in listOf(
             "not an array".toDataItem() to "not an array",

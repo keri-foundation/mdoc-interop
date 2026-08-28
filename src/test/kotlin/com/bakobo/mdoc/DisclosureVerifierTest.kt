@@ -155,7 +155,7 @@ class DisclosureVerifierTest {
     // ---------- the digest algorithm ----------
 
     @Test
-    fun `the three digests ISO admits are all computed`() = runBlocking {
+    fun `the three digests ISO admits are all computed`(): Unit = runBlocking {
         for (name in listOf("SHA-256", "SHA-384", "SHA-512")) {
             val algorithm = when (name) {
                 "SHA-256" -> Algorithm.SHA256
@@ -177,7 +177,7 @@ class DisclosureVerifierTest {
     }
 
     @Test
-    fun `a digest we cannot compute is unsupported, not a proof failure`() = runBlocking {
+    fun `a digest we cannot compute is unsupported, not a proof failure`(): Unit = runBlocking {
         val mso = Signed.mso(digestAlgorithm = "SHA3-256".toDataItem())
         val doc = Signed.document(Signed.payloadOf(mso))
         val verified = IssuerAuthVerifier.verify(doc)
@@ -189,7 +189,7 @@ class DisclosureVerifierTest {
     // ---------- a credential disclosing nothing at all ----------
 
     @Test
-    fun `a response disclosing no elements still accounts for what was attested`() = runBlocking {
+    fun `a response disclosing no elements still accounts for what was attested`(): Unit = runBlocking {
         val doc = Signed.document(Signed.payloadOf(Signed.mso()))
         val result = DisclosureVerifier.verify(doc, IssuerAuthVerifier.verify(doc).mso)
         assertEquals(0, result.verifiedCount)

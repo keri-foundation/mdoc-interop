@@ -80,7 +80,7 @@ class ValidityVerifierTest {
     // ---------- the second window, which is not the same window ----------
 
     @Test
-    fun `a security object signed before its certificate began is refused`() = runBlocking {
+    fun `a security object signed before its certificate began is refused`(): Unit = runBlocking {
         val minted = Signed.chain(signerNotBefore = Instant.parse("2021-01-01T00:00:00Z"))
         val mso = msoSignedAt("2020-06-01T00:00:00Z")
         val e = assertFailsWith<Refusal> {
@@ -91,7 +91,7 @@ class ValidityVerifierTest {
     }
 
     @Test
-    fun `a security object signed after its certificate lapsed is refused even inside its own window`() =
+    fun `a security object signed after its certificate lapsed is refused even inside its own window`(): Unit =
         runBlocking {
             // The shape a leaked signing key produces: the credential's own window is open, and the
             // certificate that entitled the key to sign had already ended.
@@ -107,7 +107,7 @@ class ValidityVerifierTest {
         }
 
     @Test
-    fun `a security object signed inside its certificate's window is accepted`() = runBlocking {
+    fun `a security object signed inside its certificate's window is accepted`(): Unit = runBlocking {
         val minted = Signed.chain(
             signerNotBefore = Instant.parse("2020-01-01T00:00:00Z"),
             signerNotAfter = Instant.parse("2021-03-01T00:00:00Z"),
@@ -118,7 +118,7 @@ class ValidityVerifierTest {
     // ---------- expectedUpdate is advice ----------
 
     @Test
-    fun `past the expected update is reported and is not a refusal`() = runBlocking {
+    fun `past the expected update is reported and is not a refusal`(): Unit = runBlocking {
         val minted = Signed.chain(signerNotAfter = Instant.parse("2021-06-01T00:00:00Z"))
         val mso = msoWith(Signed.validity(expectedUpdate = Signed.dateTime("2020-12-01T00:00:00Z")))
         val validity = ValidityVerifier.verify(mso, minted.signer, insideWindow)
@@ -126,7 +126,7 @@ class ValidityVerifierTest {
     }
 
     @Test
-    fun `before the expected update is reported too`() = runBlocking {
+    fun `before the expected update is reported too`(): Unit = runBlocking {
         val minted = Signed.chain(signerNotAfter = Instant.parse("2021-06-01T00:00:00Z"))
         val mso = msoWith(Signed.validity(expectedUpdate = Signed.dateTime("2021-06-01T00:00:00Z")))
         assertEquals(false, ValidityVerifier.verify(mso, minted.signer, insideWindow).pastExpectedUpdate)

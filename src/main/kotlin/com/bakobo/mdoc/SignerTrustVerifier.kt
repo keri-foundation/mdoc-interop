@@ -37,8 +37,18 @@ object SignerTrustVerifier {
      * Annex B's ceiling on an IACA's lifetime. walt.id quotes the specification's own reason: an
      * IACA may also issue under ISO 18013-3, which allows document signers valid for fifteen years,
      * so nine would be enough for an mDL-only root and twenty is what the text allows.
+     *
+     * **7305 days, and not `20 * 365`.** Twenty calendar years contains five leap days, so a
+     * certificate issued for a genuine twenty years measures 7305 days from any start date. This
+     * was 7300 until 2026-08-28, when the real AAMVA trust list was run through these rules and the
+     * AAMVA DTS Root CA — the root of the entire US mDL trust service, 2023-03-31 to
+     * 2043-03-31 — measured 7305 days and would have been refused. No IACA *in* that list was
+     * affected, so the defect would have waited for the first jurisdiction to issue a
+     * calendar-twenty-year root and then refused it: the over-strictness @26tgnu says you only ever
+     * discover in production. Every fixture we mint ourselves adds a round number of days, so no
+     * test we could have written from our own materials would have found it.
      */
-    private val IACA_MAX_VALIDITY = kotlin.time.Duration.parse("${20 * 365}d")
+    private val IACA_MAX_VALIDITY = kotlin.time.Duration.parse("7305d")
 
     suspend fun verify(
         auth: IssuerAuth,
