@@ -39,6 +39,22 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         enforced. Tradeoff accepted: that precedent gets set here, and a process boundary
         between mdoc verification and the ACDC side becomes permanent.
       children:
+        The JVM baseline this repo sets for the estate = decision:
+          id: oxixis
+          why: >
+            Gradle 9.7.1 with the Kotlin DSL and a committed wrapper, a JDK 25 toolchain, Kotlin
+            2.4.10, kotlin.test on JUnit 5, and Kover enforcing 100% branch coverage from the
+            `check` task so the gate fires locally and not only in CI. Recorded because @2uwh6n
+            makes this the estate's first JVM repo, so these are precedents rather than local
+            choices, and a later JVM repo that disagrees should have to say why. Chose JDK 25 over
+            the safer-sounding 21 because the only real constraint was toolchain support and it no
+            longer binds — Kotlin 2.3.0 added jvmTarget 25 and Gradle 9.7.1 targets up to 26 —
+            while the usual argument for a lower target, consumer compatibility, does not apply to
+            a library whose only consumer crosses a CLI boundary (@ue3o4e). Chose Gradle over
+            Maven for Kotlin-first tooling, and kotlin.test over Kotest because a first-of-its-kind
+            repo should spend its novelty budget on the domain rather than on the test DSL.
+            Tradeoff accepted: CI must provision a JDK, and Multipaz drags ktor, coroutines and
+            kotlinx-serialization into a dependency tree far larger than the Python repos carry.
         Multipaz supplies primitives; the check sequence is ours = decision:
           id: lggyhp
           why: >
