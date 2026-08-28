@@ -339,6 +339,81 @@ object MdocCodes {
         hint = "Either the signing time was back-dated, or the key signed after its certificate lapsed.",
     )
 
+    // ---------- the device that presented it (M6) ----------
+
+    val DEVICE_AUTH_MISSING = ErrorCode(
+        "e.input.missing.mdoc.device-auth.f",
+        title = "The response carries no device authentication.",
+        detail = "The document has no deviceSigned structure, so nothing binds it to a holder.",
+        hint = "Without this the response is an issuer-signed blob anyone holding a copy could replay.",
+    )
+
+    val DEVICE_AUTH_MALFORMED = ErrorCode(
+        "e.input.format.mdoc.device-auth.f",
+        title = "The device authentication structure is not shaped like one.",
+        detail = "The device authentication could not be read: {reason}.",
+        args = listOf("reason"),
+        hint = "Both deviceMac and deviceSignature are four-element COSE structures.",
+    )
+
+    val DEVICE_KEY_MISSING = ErrorCode(
+        "e.input.missing.mdoc.device-key.f",
+        title = "The issuer did not commit to a device key.",
+        detail = "The security object carries no deviceKey, so device authentication cannot be checked.",
+        hint = "The device key is the issuer's statement about which device may present this.",
+    )
+
+    val DEVICE_KEY_UNREADABLE = ErrorCode(
+        "e.input.format.mdoc.device-key.f",
+        title = "The device key in the security object cannot be read.",
+        detail = "The deviceKey is not a COSE key I can parse.",
+        hint = "The signature over the security object verified, so this is the issuer's own output.",
+    )
+
+    val READER_KEY_MISSING = ErrorCode(
+        "e.input.missing.mdoc.reader-key.f",
+        title = "This response uses the MAC path, and I was given no reader key.",
+        detail = "The device authenticated with a MAC, whose key only the reader's ephemeral key can derive.",
+        hint = "Supply the ephemeral private key from the session this response was captured in.",
+    )
+
+    val DEVICE_MAC_INVALID = ErrorCode(
+        "e.proof.device-auth.mac.f",
+        title = "The device's MAC does not verify.",
+        detail = "The device authentication MAC does not match this document in this session.",
+        hint = "A response captured from one session cannot be replayed into another; this is that check.",
+    )
+
+    val DEVICE_SIGNATURE_INVALID = ErrorCode(
+        "e.proof.device-auth.sig.f",
+        title = "The device's signature does not verify.",
+        detail = "The device authentication signature does not verify under the key the issuer committed to.",
+        hint = "Either the response was altered, or it was not signed by the device the issuer named.",
+    )
+
+    val TRANSCRIPT_MISSING = ErrorCode(
+        "e.input.missing.mdoc.transcript.f",
+        title = "I was given no session transcript.",
+        detail = "Device authentication is a statement about a session, and no session was supplied.",
+        hint = "The transcript is what stops a captured response being replayed elsewhere.",
+    )
+
+    val TRANSCRIPT_TOO_LARGE = ErrorCode(
+        "e.input.range.mdoc.transcript.f",
+        title = "The session transcript is larger than I will read.",
+        detail = "The transcript is {actual} bytes and I stop at {limit}.",
+        args = listOf("actual", "limit"),
+        hint = "A real session transcript is a few hundred bytes.",
+    )
+
+    val TRANSCRIPT_MALFORMED = ErrorCode(
+        "e.input.format.mdoc.transcript.f",
+        title = "The session transcript is not shaped like one.",
+        detail = "The transcript could not be read: {reason}.",
+        args = listOf("reason"),
+        hint = "Supply SessionTranscriptBytes, the tagged form, not the bare SessionTranscript.",
+    )
+
     /** Every code above. The suite asserts this is complete, legal, and collision-free. */
     val all: List<ErrorCode> = listOf(
         RESPONSE_MISSING,
@@ -380,5 +455,15 @@ object MdocCodes {
         CREDENTIAL_EXPIRED,
         CREDENTIAL_NOT_YET_VALID,
         SIGNED_OUTSIDE_CERTIFICATE,
+        DEVICE_AUTH_MISSING,
+        DEVICE_AUTH_MALFORMED,
+        DEVICE_KEY_MISSING,
+        DEVICE_KEY_UNREADABLE,
+        READER_KEY_MISSING,
+        DEVICE_MAC_INVALID,
+        DEVICE_SIGNATURE_INVALID,
+        TRANSCRIPT_MISSING,
+        TRANSCRIPT_TOO_LARGE,
+        TRANSCRIPT_MALFORMED,
     )
 }
