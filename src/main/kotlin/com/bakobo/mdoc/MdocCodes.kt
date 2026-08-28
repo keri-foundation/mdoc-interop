@@ -414,6 +414,74 @@ object MdocCodes {
         hint = "Supply SessionTranscriptBytes, the tagged form, not the bare SessionTranscript.",
     )
 
+    // ---------- the whole sequence (M7) ----------
+
+    val MULTIPLE_DOCUMENTS = ErrorCode(
+        "e.feature.unsupported.mdoc.multi-doc.f",
+        title = "The response carries more than one document, and I verify one at a time.",
+        detail = "The response carries {count} documents.",
+        args = listOf("count"),
+        hint = "Verifying the first and reporting on 'the credential' would pick a document for you.",
+    )
+
+    // ---------- the command line (M7) ----------
+
+    val ARGUMENT_UNKNOWN = ErrorCode(
+        "e.input.format.cli.flag.f",
+        title = "I do not know that option.",
+        detail = "The option {flag} is not one I take.",
+        args = listOf("flag"),
+        hint = "Run with no arguments to see the ones I do take.",
+    )
+
+    val ARGUMENT_MISSING_VALUE = ErrorCode(
+        "e.input.missing.cli.value.f",
+        title = "An option was given with nothing after it.",
+        detail = "The option {flag} needs a value and was the last thing on the command line.",
+        args = listOf("flag"),
+        hint = "Every option here takes exactly one value.",
+    )
+
+    val ARGUMENT_REQUIRED = ErrorCode(
+        "e.input.missing.cli.flag.f",
+        title = "A required option is missing.",
+        detail = "The option {flag} is required and was not given.",
+        args = listOf("flag"),
+        hint = "There is no default for it, deliberately.",
+    )
+
+    val ARGUMENT_NOT_AN_INSTANT = ErrorCode(
+        "e.input.format.cli.instant.f",
+        title = "The moment to judge against is not a moment I can read.",
+        detail = "The value {value} is not an RFC 3339 timestamp.",
+        args = listOf("value"),
+        hint = "For example 2021-01-01T00:00:00Z.",
+    )
+
+    val READER_KEY_MALFORMED = ErrorCode(
+        "e.input.format.cli.reader-key.f",
+        title = "The reader key is not the length a P-256 key is.",
+        detail = "The reader key file holds {actual} bytes, and a P-256 d||x||y is 96.",
+        args = listOf("actual"),
+        hint = "Supply the raw coordinates, not a PEM or JWK encoding of them.",
+    )
+
+    val FILE_MISSING = ErrorCode(
+        "e.input.missing.cli.file.f",
+        title = "A file I was told to read is not there.",
+        detail = "The {what} at {path} is not a file I can read.",
+        args = listOf("what", "path"),
+        hint = "Check the path, and that it names a file rather than a directory.",
+    )
+
+    val FILE_TOO_LARGE = ErrorCode(
+        "e.input.range.cli.file.f",
+        title = "A file I was told to read is larger than I will read.",
+        detail = "The {what} is longer than {limit} bytes.",
+        args = listOf("what", "limit"),
+        hint = "A bound that only ran after the file was in memory would not be a bound.",
+    )
+
     /** Every code above. The suite asserts this is complete, legal, and collision-free. */
     val all: List<ErrorCode> = listOf(
         RESPONSE_MISSING,
@@ -465,5 +533,13 @@ object MdocCodes {
         TRANSCRIPT_MISSING,
         TRANSCRIPT_TOO_LARGE,
         TRANSCRIPT_MALFORMED,
+        MULTIPLE_DOCUMENTS,
+        ARGUMENT_UNKNOWN,
+        ARGUMENT_MISSING_VALUE,
+        ARGUMENT_REQUIRED,
+        ARGUMENT_NOT_AN_INSTANT,
+        READER_KEY_MALFORMED,
+        FILE_MISSING,
+        FILE_TOO_LARGE,
     )
 }

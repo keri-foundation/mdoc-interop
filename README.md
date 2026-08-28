@@ -9,8 +9,32 @@ a verdict **and an evidence record naming every check that ran**. That second ha
 
 ## Where things stand
 
-Bootstrapping. [`docs/plan.md`](docs/plan.md) is the milestone sequence, the oracles, and what
-counts as done; only the build exists so far.
+**M1-M7 are built** — the whole inbound sequence, at 237 tests and 100% branch coverage.
+[`docs/plan.md`](docs/plan.md) is the sequence, the oracles, and what counts as done; what each
+milestone actually required, and where it differed from the plan, is in the commit for it.
+
+```
+$ mdoc-verify --response device-response.cbor --anchor iaca.der --at 2021-01-01T00:00:00Z
+{
+    "verified": false,
+    "judgedAt": "2021-01-01T00:00:00Z",
+    "checks": [
+        { "name": "response.decoded",          "outcome": "passed"  },
+        { "name": "response.single-document",  "outcome": "passed"  },
+        { "name": "issuer.signature",          "outcome": "passed"  },
+        { "name": "elements.digests",          "outcome": "passed"  },
+        { "name": "signer.trusted",            "outcome": "refused",
+          "code": "e.party.signer.untrusted.f", "retryable": false, ... },
+        { "name": "credential.in-force",       "outcome": "not-run" },
+        { "name": "device.authenticated",      "outcome": "not-run" }
+    ],
+    "disclosure": { "verified": 6, "withheld": 11, "unaccounted": 0, "attested": 17 },
+    ...
+}
+```
+
+That is the point of the repo in one artifact: not a boolean, but a record saying which checks ran,
+which one declined, which never ran, and how many attested elements were never shown.
 
 ## What decided the shape of this
 

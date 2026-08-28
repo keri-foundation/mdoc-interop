@@ -23,6 +23,7 @@ kotlin {
 dependencies {
     implementation(libs.multipaz)
     implementation(libs.coroutines.core)
+    implementation(libs.serialization.json)
     testImplementation(kotlin("test"))
 }
 

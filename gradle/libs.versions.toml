@@ -5,6 +5,9 @@ kover = "0.9.9"
 # dependency rather than a transitive accident -- runBlocking is how the tests and, later, the CLI
 # cross back to a blocking world.
 coroutines = "1.10.2"
+# The evidence record crosses the CLI boundary as JSON (this.i @ue3o4e). Declared directly rather
+# than leaned on transitively, because a wire format is a contract and not an accident.
+serialization = "1.9.0"
 # Multipaz supplies primitives only -- CBOR, COSE_Sign1, X.509 -- never the verdict.
 # See this.i @lggyhp before widening how this dependency is used.
 multipaz = "0.100.0"
@@ -12,6 +15,7 @@ multipaz = "0.100.0"
 [libraries]
 multipaz = { module = "org.multipaz:multipaz", version.ref = "multipaz" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

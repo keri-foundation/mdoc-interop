@@ -36,8 +36,15 @@ class DoorCensusTest {
      * a reviewer can disagree with.
      */
     private val exemptions: Map<String, String> = mapOf(
-        // Empty by construction today. An entry looks like:
-        //   "Cli.kt" to "Reads argv only, and every byte it then opens goes through MdocDecoder."
+        "FileInput.kt" to
+            "This is the file door itself. It bounds by the filesystem's reported length before " +
+            "opening, then bounds the read again on its own, because the length is advisory and a " +
+            "file can grow between the two calls. Nothing else in the library opens a file.",
+        "Cli.kt" to
+            "Takes argv, which is the process's own input rather than a stranger's, and every byte " +
+            "it then opens goes through FileInput and on into MdocDecoder or TrustAnchors. It " +
+            "names no filesystem primitive itself; it is listed so that a future edit adding one " +
+            "is a deliberate act with a reason beside it.",
     )
 
     @Test

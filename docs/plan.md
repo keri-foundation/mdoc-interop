@@ -1,6 +1,13 @@
 # The build plan: from an ISO mdoc to a verdict a relying party can sign its name to
 
-*Written 2026-08-28. Nothing is built yet. The repo's own reasoning is in [`this.i`](../this.i).
+*Status: M1-M7 are built, at 237 tests and 100% branch coverage. What each milestone actually
+required, and where it differed from this plan, is recorded in the commit for it. Four things the
+plan predicted turned out to be true and load-bearing: the credential's expiry forced the clock out
+of the library, the missing IACA forced minted chains at M4, the `deviceMac` path meant only one of
+the two device-authentication routes has an ISO answer, and 6-of-17 gave selective disclosure for
+free. One thing it got wrong is corrected below.*
+
+*Written 2026-08-28. The repo's own reasoning is in [`this.i`](../this.i).
 This file is the sequence, the oracles, and what counts as done.*
 
 ---
@@ -73,6 +80,12 @@ D at all. M2 and M3 pin the Annex D DS certificate as a directly-trusted anchor 
 about what is being tested, namely signature and digest logic, not path building — and M4 mints its
 own IACA/DS chain as a fixture for the chain and profile work. Naming that gap here rather than
 discovering it in M4 is the point of decoding the fixture first.
+
+**Corrected 2026-08-28, after M3: the digest covers the wrapper.** The table above says the
+elements are digested; it does not say over what. Measured: the digest is over the whole
+`#6.24(bstr .cbor IssuerSignedItem)` — tag and length header included — and SHA-256 over the byte
+string's *content* matches nothing. A verifier with that backwards rejects every real credential
+while passing its own round-trip tests. Recorded as `this.i` @hqkuhi.
 
 **Device authentication in Annex D is the MAC path, not the signature path.** `deviceMac` is an
 ECDH-derived HMAC over `DeviceAuthentication`, so verifying it requires the reader's *ephemeral

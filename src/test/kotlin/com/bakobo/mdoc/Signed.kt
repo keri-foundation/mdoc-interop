@@ -15,6 +15,7 @@ import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.EcCurve
+import org.multipaz.crypto.Hkdf
 import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.crypto.X500Name
 import org.multipaz.crypto.X509Cert
@@ -118,13 +119,16 @@ internal object Signed {
 
     suspend fun chain(
         signerNotBefore: Instant = Instant.parse("2020-01-01T00:00:00Z"),
-        signerNotAfter: Instant = signerNotBefore.plus(kotlin.time.Duration.parse("365d")),
+        // The Annex B ceiling, so a chain built for an end-to-end test does not expire before the
+        // credential it signs and send a test looking at the wrong check.
+        signerNotAfter: Instant = signerNotBefore.plus(kotlin.time.Duration.parse("${DS_MAX_VALIDITY_DAYS}d")),
         eku: String? = DOCUMENT_SIGNER_EKU,
+        rootName: String = "CN=bakobo test iaca,C=US",
         rootNotBefore: Instant = Instant.parse("2020-01-01T00:00:00Z"),
         rootNotAfter: Instant = rootNotBefore.plus(kotlin.time.Duration.parse("7300d")),
     ): Minted {
         val rootKey = key()
-        val root = iaca(rootKey, notBefore = rootNotBefore, notAfter = rootNotAfter)
+        val root = iaca(rootKey, name = rootName, notBefore = rootNotBefore, notAfter = rootNotAfter)
         val signerKey = key()
         val signer = documentSigner(
             signerKey, rootKey, root,
@@ -231,6 +235,167 @@ internal object Signed {
 
     fun cborMapOfLong(vararg entries: Pair<Long, DataItem>): DataItem =
         CborMap(entries.associate { (k, v) -> k.toDataItem() as DataItem to v }.toMutableMap(), false)
+
+    /**
+     * A whole `DeviceResponse`, encoded, whose digests and signature genuinely agree.
+     *
+     * This is what M7's end-to-end tests need and it is still a negative-side tool in the sense
+     * @a7dett means: it proves the pieces compose, never that any single piece is correct. Every
+     * cryptographic claim in this repo is anchored to Annex D somewhere upstream of here.
+     */
+    suspend fun responseBytes(
+        minted: Minted? = null,
+        docType: String = "org.iso.18013.5.1.mDL",
+        namespace: String = "org.iso.18013.5.1",
+        elements: Map<String, DataItem> = mapOf(
+            "family_name" to "Doe".toDataItem(),
+            "given_name" to "Jane".toDataItem(),
+        ),
+        withheld: Int = 3,
+        signedAt: String = "2020-06-01T00:00:00Z",
+        validFrom: String = "2020-06-01T00:00:00Z",
+        validUntil: String = "2020-12-01T00:00:00Z",
+        status: Long = 0,
+        documentCount: Int = 1,
+        deviceKeyInfo: DataItem? = null,
+        corruptFirstDigest: Boolean = false,
+        corruptSignature: Boolean = false,
+    ): ByteArray {
+        val material = minted ?: chain()
+        val items = elements.entries.mapIndexed { index, (identifier, value) ->
+            val content = Cbor.encode(
+                cborMap(
+                    "digestID" to index.toLong().toDataItem(),
+                    "random" to Bstr(ByteArray(16) { (index + 1).toByte() }),
+                    "elementIdentifier" to identifier.toDataItem(),
+                    "elementValue" to value,
+                ),
+            )
+            Tagged(24, Bstr(content))
+        }
+        val digests = items.mapIndexed { index, item ->
+            index.toLong() to Bstr(Crypto.digest(Algorithm.SHA256, Cbor.encode(item)))
+        } + (0 until withheld).map { offset ->
+            // Attested and not disclosed, so the verdict has something real to count as withheld.
+            (items.size + offset).toLong() to Bstr(ByteArray(32) { (offset + 100).toByte() })
+        }
+
+        val committed = if (corruptFirstDigest) {
+            listOf(digests.first().first to Bstr(ByteArray(32))) + digests.drop(1)
+        } else {
+            digests
+        }
+        val mso = mso(
+            docType = docType.toDataItem(),
+            deviceKeyInfo = deviceKeyInfo,
+            valueDigests = cborMap(namespace to cborMapOfLong(*committed.toTypedArray())),
+            validityInfo = validity(
+                signed = dateTime(signedAt),
+                validFrom = dateTime(validFrom),
+                validUntil = dateTime(validUntil),
+            ),
+        )
+        val protectedHeader = Cbor.encode(
+            CborMap(mutableMapOf(1L.toDataItem() as DataItem to (-7L).toDataItem()), false),
+        )
+        val payload = payloadOf(mso)
+        val signature = if (corruptSignature) ByteArray(64) else Crypto.sign(
+            material.signerKey, Algorithm.ES256, sigStructure(protectedHeader, payload),
+        ).toCoseEncoded()
+
+        val document = cborMap(
+            "docType" to docType.toDataItem(),
+            "issuerSigned" to cborMap(
+                "nameSpaces" to cborMap(namespace to CborArray(items.toMutableList(), false)),
+                "issuerAuth" to CborArray(
+                    mutableListOf(
+                        Bstr(protectedHeader),
+                        cborMapOfLong(33L to Bstr(material.signer.encoded.toByteArray())),
+                        Bstr(payload),
+                        Bstr(signature),
+                    ),
+                    false,
+                ),
+            ),
+        )
+        return Cbor.encode(
+            cborMap(
+                "version" to "1.0".toDataItem(),
+                "documents" to CborArray(MutableList(documentCount) { document }, false),
+                "status" to status.toDataItem(),
+            ),
+        )
+    }
+
+    /** A response, a session transcript, and the reader key whose MAC over them verifies. */
+    class Presented(val response: ByteArray, val transcript: ByteArray, val readerKey: EcPrivateKey)
+
+    /**
+     * A response carrying a device MAC that genuinely verifies, for the end-to-end tests.
+     *
+     * The derivation here mirrors the verifier's, which would be circular if it were the *only*
+     * evidence for it. It is not: the same derivation reproduces ISO's published tag in
+     * `DeviceAuthVerifierTest`, and this exists to compose the pieces rather than to prove any of
+     * them (@a7dett, @we2svj).
+     */
+    suspend fun presented(
+        minted: Minted? = null,
+        transcriptBytes: ByteArray = Cbor.encode(Tagged(24, Bstr(Cbor.encode("a test session".toDataItem())))),
+        useSignature: Boolean = false,
+    ): Presented {
+        val material = minted ?: chain()
+        val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
+        val readerKey = Crypto.createEcPrivateKey(EcCurve.P256)
+        val deviceNameSpaces = Cbor.encode(cborMap())
+
+        val base = responseBytes(material, deviceKeyInfo = cborMap("deviceKey" to deviceKey.publicKey.toCoseKey().toDataItem()))
+        val decoded = Cbor.decode(base)
+        val document = decoded["documents"].asArray.single()
+
+        val payload = Cbor.encode(
+            Tagged(24, Bstr(Cbor.encode(CborArray(mutableListOf(
+                Tstr("DeviceAuthentication"),
+                Cbor.decode(transcriptBytes).asTaggedEncodedCbor,
+                Tstr(document["docType"].asTstr),
+                Tagged(24, Bstr(deviceNameSpaces)),
+            ), false)))),
+        )
+        val protectedHeader = Cbor.encode(
+            CborMap(
+                mutableMapOf(1L.toDataItem() as DataItem to (if (useSignature) -7L else 5L).toDataItem()),
+                false,
+            ),
+        )
+        val context = if (useSignature) "Signature1" else "MAC0"
+        val structure = Cbor.encode(CborArray(mutableListOf(
+            Tstr(context), Bstr(protectedHeader), Bstr(ByteArray(0)), Bstr(payload),
+        ), false))
+        val tag = if (useSignature) {
+            Crypto.sign(deviceKey, Algorithm.ES256, structure).toCoseEncoded()
+        } else {
+            val zab = Crypto.keyAgreement(readerKey, deviceKey.publicKey)
+            val salt = Crypto.digest(Algorithm.SHA256, transcriptBytes)
+            val macKey = Hkdf.deriveKey(Algorithm.HMAC_SHA256, zab, salt, "EMacKey".encodeToByteArray(), 32)
+            Crypto.mac(Algorithm.HMAC_SHA256, macKey, structure)
+        }
+
+        val withDevice = cborMap(
+            "docType" to document["docType"],
+            "issuerSigned" to document["issuerSigned"],
+            "deviceSigned" to cborMap(
+                "nameSpaces" to Tagged(24, Bstr(deviceNameSpaces)),
+                "deviceAuth" to cborMap((if (useSignature) "deviceSignature" else "deviceMac") to CborArray(mutableListOf(
+                    Bstr(protectedHeader), cborMap(), Bstr(ByteArray(0)), Bstr(tag),
+                ), false)),
+            ),
+        )
+        val response = Cbor.encode(cborMap(
+            "version" to "1.0".toDataItem(),
+            "documents" to CborArray(mutableListOf(withDevice), false),
+            "status" to 0L.toDataItem(),
+        ))
+        return Presented(response, transcriptBytes, readerKey)
+    }
 
     /** Wraps a security object as the `#6.24(bstr .cbor …)` the COSE payload carries. */
     fun payloadOf(mso: DataItem): ByteArray = Cbor.encode(Tagged(24, Bstr(Cbor.encode(mso))))
