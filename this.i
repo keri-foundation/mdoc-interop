@@ -293,6 +293,21 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         critical set observed is a subset of those three OIDs. Tradeoff: an issuer that marks
         something else critical is refused, which is the correct outcome and will read as our bug
         the first time it happens, so the refusal names the OID.
+    The document-signer extended key usage must be marked critical = decision:
+      id: zgoa4i
+      why: >
+        Settled 2026-08-28, and it settles what @26tgnu deliberately left open. ISO/IEC JTC1/SC17
+        WG10 publishes its own working drafts free at github.com/ISOWG10, and the second-edition
+        18013-5 draft's Annex B document-signer certificate profile gives the extended key usage a
+        presence of M and a criticality of **C**. That is ISO's own text rather than an
+        implementation's reading of it, which is what tick 47qf was waiting for and what nobody had
+        gone and looked at — it cost one API call and the licence permits reading, not harvesting,
+        so the draft is not in this repository. Every real document signer available agrees: ISO's
+        Annex D certificate, OpenWallet Foundation Multipaz's, and AAMVA's own VICAL signer all mark
+        it critical. So the strictness risk that stopped @26tgnu adopting it is now measured at zero
+        across every sample anyone has. Note what changed and what did not: the *evidence* changed,
+        not the standard @26tgnu set. It required two sources and got one; this has the normative
+        text and three conforming certificates, which clears the same bar rather than lowering it.
     We enforce the profile constraints two sources agree on, and no more = decision:
       id: 26tgnu
       why: >
