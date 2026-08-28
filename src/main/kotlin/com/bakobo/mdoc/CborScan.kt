@@ -1,0 +1,130 @@
+package com.bakobo.mdoc
+
+/**
+ * A structural pass over CBOR bytes that allocates nothing proportional to the input and never
+ * recurses.
+ *
+ * It exists because the checks that matter cannot be made by the decoder that comes after it.
+ * Measured against Multipaz 0.100.0 on 2026-08-28: `Cbor.decode` recurses, and 10,000 nested arrays
+ * raise `StackOverflowError` — an `Error`, not an `Exception`, so it is not a failure a caller can
+ * be handed. A depth bound enforced after decoding is not a bound at all, which is the
+ * "bound that only exists downstream" anti-pattern in `dev/standards/input-handling.md`.
+ *
+ * It also counts how many map entries the encoding *declares*. The same measurement showed that
+ * `Cbor.decode` accepts `{"a": 1, "a": 2}` and returns a one-entry map with no signal, so comparing
+ * the declared count against the decoded count is how a duplicated key is caught. Counting is
+ * enough: a collapsed entry is a lost entry however the duplicate keys were spelled, so this
+ * catches value-level duplicates that a comparison of raw key bytes would miss.
+ */
+internal object CborScan {
+
+    class Result(val end: Int, val declaredMapEntries: Long)
+
+    /** Why a scan stopped. Mapped to codes by the caller, since the door owns the vocabulary. */
+    class Failed(val tooDeep: Boolean, val offset: Int) : Exception()
+
+    private const val BREAK = 0xFF
+
+    /** One open container: how many items it still owes, and what it is. */
+    private class Frame(var remaining: Long, val indefinite: Boolean, val isMap: Boolean) {
+        var seen: Long = 0
+    }
+
+    fun scan(bytes: ByteArray, maxDepth: Int): Result {
+        var offset = 0
+        var declaredMapEntries = 0L
+        val stack = ArrayList<Frame>()
+        // The top level owes exactly one item. Modelling it as a frame means the loop has one shape.
+        stack.add(Frame(remaining = 1, indefinite = false, isMap = false))
+
+        while (true) {
+            while (stack.isNotEmpty() && !stack.last().indefinite && stack.last().remaining == 0L) {
+                stack.removeAt(stack.size - 1)
+            }
+            if (stack.isEmpty()) return Result(offset, declaredMapEntries)
+            if (offset >= bytes.size) throw Failed(tooDeep = false, offset = offset)
+
+            val head = bytes[offset].toInt() and 0xFF
+            val start = offset
+            offset++
+
+            if (head == BREAK) {
+                val frame = stack.last()
+                if (!frame.indefinite) throw Failed(tooDeep = false, offset = start)
+                if (frame.isMap && frame.seen % 2 != 0L) throw Failed(tooDeep = false, offset = start)
+                if (frame.isMap) declaredMapEntries += frame.seen / 2
+                stack.removeAt(stack.size - 1)
+                continue
+            }
+
+            stack.last().let { parent ->
+                parent.seen++
+                if (!parent.indefinite) parent.remaining--
+            }
+
+            val major = head ushr 5
+            val info = head and 0x1F
+            var value = 0L
+            var indefinite = false
+            when {
+                info < 24 -> value = info.toLong()
+                info == 24 -> value = readUnsigned(bytes, offset, 1, start).also { offset += 1 }
+                info == 25 -> value = readUnsigned(bytes, offset, 2, start).also { offset += 2 }
+                info == 26 -> value = readUnsigned(bytes, offset, 4, start).also { offset += 4 }
+                info == 27 -> value = readUnsigned(bytes, offset, 8, start).also { offset += 8 }
+                info == 31 -> {
+                    // Only strings, arrays and maps may be indefinite. An indefinite integer, tag
+                    // or simple value is not CBOR.
+                    if (major !in 2..5) throw Failed(tooDeep = false, offset = start)
+                    indefinite = true
+                }
+                else -> throw Failed(tooDeep = false, offset = start) // 28, 29, 30 are reserved
+            }
+
+            // A count or a length can never exceed the bytes available to satisfy it. Checking that
+            // here is what keeps the scan total: no declared size can make it allocate or spin.
+            //
+            // Only for majors 2 to 5, where the head's number means "how many". For an integer or a
+            // tag it means "what", and a credential may legitimately carry a number far larger than
+            // its own encoding -- an issue date in epoch milliseconds already is one.
+            if (major in 2..5 && !indefinite && (value < 0 || value > bytes.size)) {
+                throw Failed(tooDeep = false, offset = start)
+            }
+
+            when (major) {
+                0, 1 -> {}
+                2, 3 -> {
+                    if (indefinite) {
+                        push(stack, Frame(0, indefinite = true, isMap = false), maxDepth, start)
+                    } else {
+                        if (offset + value > bytes.size) throw Failed(tooDeep = false, offset = start)
+                        offset += value.toInt()
+                    }
+                }
+                4 -> push(stack, Frame(value, indefinite, isMap = false), maxDepth, start)
+                5 -> {
+                    if (!indefinite) declaredMapEntries += value
+                    push(stack, Frame(value * 2, indefinite, isMap = true), maxDepth, start)
+                }
+                6 -> push(stack, Frame(1, indefinite = false, isMap = false), maxDepth, start)
+                // Major type 7 -- simple values and floats -- and major types 0 and 1 are
+                // complete at their head; any payload they have was consumed by the width read
+                // above, so there is nothing left to walk into.
+                else -> {}
+            }
+        }
+    }
+
+    private fun push(stack: ArrayList<Frame>, frame: Frame, maxDepth: Int, offset: Int) {
+        // The pseudo-frame for the top level does not count as a level of nesting.
+        if (stack.size > maxDepth) throw Failed(tooDeep = true, offset = offset)
+        stack.add(frame)
+    }
+
+    private fun readUnsigned(bytes: ByteArray, at: Int, width: Int, itemStart: Int): Long {
+        if (at + width > bytes.size) throw Failed(tooDeep = false, offset = itemStart)
+        var acc = 0L
+        for (i in 0 until width) acc = (acc shl 8) or (bytes[at + i].toLong() and 0xFF)
+        return acc
+    }
+}
