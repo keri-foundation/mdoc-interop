@@ -38,6 +38,10 @@ application {
 
 tasks.test {
     useJUnitPlatform()
+    // The door and suite censuses read this repo's own sources. Resolving "src/main/kotlin" against
+    // the JVM working directory would make them pass vacuously from the wrong cwd -- a guard that
+    // silently stops guarding. Handed the path explicitly, and the tests refuse to run without it.
+    systemProperty("mdoc.projectDir", projectDir.absolutePath)
     testLogging { showStandardStreams = false }
 }
 

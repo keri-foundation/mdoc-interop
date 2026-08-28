@@ -183,7 +183,11 @@ class VerdictTest {
                 .map { it.jsonObject["identifier"]!!.jsonPrimitive.content }
             assertEquals(setOf("family_name", "given_name"), identifiers.toSet())
 
-            assertEquals("not-checked", evidence["device"]!!.jsonObject["method"]!!.jsonPrimitive.content)
+            val device = evidence["device"]!!.jsonObject
+            assertEquals("not-checked", device["method"]!!.jsonPrimitive.content)
+            // Both fields, because a consumer may read either one, and "authenticated": true beside
+            // "method": "not-checked" would be the record contradicting itself.
+            assertEquals("false", device["authenticated"]!!.jsonPrimitive.content)
         }
 
     @Test

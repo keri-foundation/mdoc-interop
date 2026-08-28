@@ -3,6 +3,7 @@ package com.bakobo.mdoc
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -24,6 +25,8 @@ import kotlin.test.assertTrue
  * The rule below makes the whole class impossible rather than fixing three instances of it.
  */
 class SuiteIntegrityTest {
+
+    private val PROJECT_DIR = "mdoc.projectDir"
 
     @Test
     fun `every test method returns Unit, so none of them can be silently skipped`() {
@@ -53,8 +56,24 @@ class SuiteIntegrityTest {
         assertTrue(sources.any { it.name == "SignerTrustVerifierTest.kt" })
     }
 
+    @Test
+    fun `the censuses refuse to run without a project directory, rather than guessing`() {
+        // The guard on the guard, proved rather than asserted. Both censuses read this repo's own
+        // sources; if the path resolved to the wrong place they would find nothing and report
+        // clean. Neither a missing property nor a path that is not a directory may fall back.
+        val saved = System.getProperty(PROJECT_DIR)
+        try {
+            System.clearProperty(PROJECT_DIR)
+            assertFailsWith<IllegalArgumentException> { sourceRoot("src/main/kotlin") }
+            System.setProperty(PROJECT_DIR, "/nonexistent")
+            assertFailsWith<IllegalArgumentException> { sourceRoot("src/main/kotlin") }
+        } finally {
+            System.setProperty(PROJECT_DIR, saved)
+        }
+    }
+
     private fun testSources(): List<File> =
-        File("src/test/kotlin").walkTopDown()
+        sourceRoot("src/test/kotlin").walkTopDown()
             .filter { it.isFile && it.extension == "kt" && it.name.endsWith("Test.kt") }
             .toList()
 }

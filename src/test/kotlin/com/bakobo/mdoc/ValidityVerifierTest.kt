@@ -69,9 +69,12 @@ class ValidityVerifierTest {
     }
 
     @Test
-    fun `today is past the window, which is exactly why the instant is an argument`() {
+    fun `a moment well past the window is refused, which is why the instant is an argument`() {
         val (mso, signer) = annexD()
         val e = assertFailsWith<Refusal> {
+            // A fixed instant, not a clock: @rv424m. It is the day this was written, which makes
+            // the point concrete -- the credential expired five years before -- without the test
+            // meaning something different tomorrow.
             ValidityVerifier.verify(mso, signer, Instant.parse("2026-08-28T00:00:00Z"))
         }
         assertEquals("e.state.expired.mdoc.f", e.error.code)

@@ -124,5 +124,5 @@ class DoorCensusTest {
     }
 
     private fun mainSources(): List<File> =
-        File("src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        sourceRoot("src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
 }

@@ -42,7 +42,15 @@ internal object Signed {
     fun localKey(key: EcPrivateKey): AsymmetricKey =
         AsymmetricKey.AnonymousExplicit(key, Algorithm.ES256)
 
-    /** The ISO 18013-5 extended key usage that marks a certificate as a document signer. */
+    /**
+     * The ISO 18013-5 extended key usage that marks a certificate as a document signer.
+     *
+     * Written out rather than imported from `SignerTrustVerifier`, deliberately. A fixture that
+     * takes its expected value from the code under test cannot detect a change to that value: edit
+     * the constant in one place and the test that should fail follows it. The cost is that the two
+     * can drift, which is why `ISO's own document signer satisfies the profile this milestone
+     * enforces` checks both against the Annex D certificate rather than against each other.
+     */
     const val DOCUMENT_SIGNER_EKU = "1.0.18013.5.1.2"
 
     /**
