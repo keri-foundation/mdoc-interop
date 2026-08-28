@@ -114,6 +114,23 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         is not: a round-trip through a well-behaved encoder will agree often enough to pass a
         careless test suite. The cost is that the decoded model is larger than it looks and cannot
         be reconstructed from its own fields.
+    The verification instant is mandatory, and it is never read from a clock = decision:
+      id: rv424m
+      why: >
+        Every check that depends on time takes the instant from the caller, there is no default,
+        and this library never calls a clock. That is forced by the oracle: the Annex D credential
+        and its document signer both expired on 2021-10-01, so a verifier reading a real clock
+        fails every known-answer test for a reason that has nothing to do with what it is testing.
+        The obvious way to have both — read the clock, and let a test override it — is the one
+        rejected, because a seam that a test can use to make an expired credential verify is a seam
+        a production caller can use by accident, and the accident is silent. Making the parameter
+        mandatory and unvalued means the leniency cannot be reached by *omission*: a caller must
+        write down which moment they are judging against, and the evidence record then carries it,
+        so a verdict rendered against an odd instant says so on its face. This does not make the
+        caller trustworthy — a caller who wants to backdate a verification still can — and it is
+        not meant to. It moves that from something nobody notices to something written down.
+        Tradeoff: every call site is one argument longer, forever, including the ones that only
+        ever want the present moment.
     A self-signed top reaches an anchor only by being one, byte for byte = decision:
       id: s34u7x
       why: >
