@@ -123,6 +123,19 @@ object Evidence {
             val device = verdict.device
             put("authenticated", device != null)
             put("method", if (device == null) "not-checked" else device.method.name.lowercase())
+            // Device-asserted elements sit under `device`, never under `disclosure`. The issuer
+            // attested those; the device merely said these, with the issuer's permission (@jwzp2s).
+            putJsonArrayOf("asserted", device?.asserted.orEmpty().entries.sortedBy { it.key }.map { ns ->
+                buildJsonObject {
+                    put("namespace", ns.key)
+                    putJsonArrayOf("elements", ns.value.entries.sortedBy { it.key }.map {
+                        buildJsonObject {
+                            put("identifier", it.key)
+                            put("value", it.value.diagnostic)
+                        }
+                    })
+                }
+            })
         })
     }
 

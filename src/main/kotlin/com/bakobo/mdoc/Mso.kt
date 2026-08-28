@@ -21,11 +21,32 @@ class Mso internal constructor(
      * it that would not be better served by asking whether device authentication succeeded.
      */
     internal val deviceKey: DataItem?,
+    /**
+     * What the issuer scoped the device key to assert, or null when it said nothing.
+     *
+     * Null and empty are different: null means the issuer set no scope, which @jwzp2s refuses to
+     * read as a permissive one.
+     */
+    val keyAuthorizations: KeyAuthorizations?,
     val docType: String,
     val validity: ValidityInfo,
 ) {
     /** How many elements the issuer attested, disclosed or not. */
     val attestedElementCount: Int get() = valueDigests.values.sumOf { it.size }
+}
+
+/**
+ * The namespaces and elements a device key may speak for.
+ *
+ * A whole namespace in [nameSpaces] authorizes every element in it; [dataElements] authorizes named
+ * elements within a namespace. An element is authorized if either says so.
+ */
+class KeyAuthorizations internal constructor(
+    val nameSpaces: Set<String>,
+    val dataElements: Map<String, Set<String>>,
+) {
+    internal fun authorizes(namespace: String, element: String): Boolean =
+        namespace in nameSpaces || element in dataElements[namespace].orEmpty()
 }
 
 /**

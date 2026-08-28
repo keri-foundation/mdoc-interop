@@ -74,10 +74,57 @@ object DeviceAuthVerifier {
 
         val mac = signed.deviceMac
         val signature = signed.deviceSignature
-        return when {
+        val method = when {
             mac != null -> verifyMac(mac, payload, deviceKey, session)
             signature != null -> verifySignature(signature, payload, deviceKey)
             else -> throw MdocCodes.DEVICE_AUTH_MISSING()
+        }
+
+        // Authenticated is not the same as authorized (@jwzp2s). The device proved it holds the key
+        // the issuer named; whether the issuer let that key speak for what it just said is a second
+        // question, and one nothing above answers.
+        val asserted = readDeviceNameSpaces(signed.nameSpacesBytes)
+        if (asserted.isNotEmpty()) {
+            val scope = mso.keyAuthorizations
+                ?: throw MdocCodes.DEVICE_UNSCOPED("count" to asserted.sumOf { it.second.size })
+            for ((namespace, elements) in asserted) {
+                for (element in elements.keys) {
+                    if (!scope.authorizes(namespace, element)) {
+                        throw MdocCodes.DEVICE_UNAUTHORIZED(
+                            "element" to element,
+                            "namespace" to namespace,
+                        )
+                    }
+                }
+            }
+        }
+        return DeviceAuthentication(method, asserted.toMap())
+    }
+
+    /** `DeviceNameSpaces = {* NameSpace => {+ DataElementIdentifier => DataElementValue}}`. */
+    private fun readDeviceNameSpaces(bytes: ByteArray): List<Pair<String, Map<String, MdocValue>>> {
+        val decoded = CborScan.decodeNested(bytes)
+            ?: throw MdocCodes.DEVICE_NAMESPACES_MALFORMED("reason" to "they are not CBOR I will decode")
+        if (decoded !is org.multipaz.cbor.CborMap) {
+            throw MdocCodes.DEVICE_NAMESPACES_MALFORMED("reason" to "they are not a map")
+        }
+        return decoded.items.entries.map { (namespace, elements) ->
+            if (namespace !is Tstr) {
+                throw MdocCodes.DEVICE_NAMESPACES_MALFORMED("reason" to "a namespace is not a text string")
+            }
+            if (elements !is org.multipaz.cbor.CborMap) {
+                throw MdocCodes.DEVICE_NAMESPACES_MALFORMED(
+                    "reason" to "the elements of ${namespace.value} are not a map",
+                )
+            }
+            namespace.value to elements.items.entries.associate { (identifier, value) ->
+                if (identifier !is Tstr) {
+                    throw MdocCodes.DEVICE_NAMESPACES_MALFORMED(
+                        "reason" to "an element identifier in ${namespace.value} is not text",
+                    )
+                }
+                identifier.value to MdocValue(value, Cbor.encode(value))
+            }
         }
     }
 
@@ -86,7 +133,7 @@ object DeviceAuthVerifier {
         payload: ByteArray,
         deviceKey: EcPublicKey,
         session: SessionContext,
-    ): DeviceAuthentication {
+    ): DeviceAuthMethod {
         val readerKey = session.readerEphemeralKey ?: throw MdocCodes.READER_KEY_MISSING()
         val structure = coseStructure(MAC0, mac, payload)
 
@@ -109,14 +156,14 @@ object DeviceAuthVerifier {
         // -- the key is session-bound, so an attacker gets one session to measure -- but a tag
         // comparison is the textbook place for it and the fix costs nothing.
         if (!java.security.MessageDigest.isEqual(actual, expected)) throw MdocCodes.DEVICE_MAC_INVALID()
-        return DeviceAuthentication(DeviceAuthMethod.MAC)
+        return DeviceAuthMethod.MAC
     }
 
     private suspend fun verifySignature(
         signature: DataItem,
         payload: ByteArray,
         deviceKey: EcPublicKey,
-    ): DeviceAuthentication {
+    ): DeviceAuthMethod {
         val structure = coseStructure(SIGNATURE1, signature, payload)
         val declared = protectedAlgorithm(signature)
         val algorithm = SIGNATURE_ALGORITHMS[declared]
@@ -135,7 +182,7 @@ object DeviceAuthVerifier {
             // A narrower catch would let an unexpected type escape as something else -- failing open.
             throw MdocCodes.DEVICE_SIGNATURE_INVALID()
         }
-        return DeviceAuthentication(DeviceAuthMethod.SIGNATURE)
+        return DeviceAuthMethod.SIGNATURE
     }
 
     private fun deviceKey(mso: Mso): EcPublicKey {
@@ -248,10 +295,17 @@ class SessionContext private constructor(
 enum class DeviceAuthMethod { MAC, SIGNATURE }
 
 /**
- * How the device authenticated.
+ * How the device authenticated, and what it asserted under that authentication.
  *
- * One field rather than a pair of booleans: the two paths are mutually exclusive, and a pair makes
- * `(true, true)` and `(false, false)` representable states that mean nothing. A reader should not
- * have to know which combinations are real.
+ * [method] is one field rather than a pair of booleans: the two paths are mutually exclusive, and a
+ * pair makes `(true, true)` and `(false, false)` representable states that mean nothing.
+ *
+ * [asserted] holds device-signed elements, which are a different trust object from the issuer's:
+ * the device said them, the issuer merely permitted the device to. They are reported apart from the
+ * disclosures for that reason, and only ever after @jwzp2s has confirmed the issuer scoped the key
+ * to each one.
  */
-class DeviceAuthentication internal constructor(val method: DeviceAuthMethod)
+class DeviceAuthentication internal constructor(
+    val method: DeviceAuthMethod,
+    val asserted: Map<String, Map<String, MdocValue>>,
+)

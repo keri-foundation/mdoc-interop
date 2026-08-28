@@ -124,6 +124,23 @@ internal object Signed {
         return builder.build()
     }
 
+    /** `keyAuthorizations`, as the issuer would write it into deviceKeyInfo. */
+    fun authorizations(
+        nameSpaces: List<String> = emptyList(),
+        dataElements: Map<String, List<String>> = emptyMap(),
+    ): DataItem {
+        val entries = mutableListOf<Pair<String, DataItem>>()
+        if (nameSpaces.isNotEmpty()) {
+            entries += "nameSpaces" to CborArray(nameSpaces.map { it.toDataItem() as DataItem }.toMutableList(), false)
+        }
+        if (dataElements.isNotEmpty()) {
+            entries += "dataElements" to cborMap(*dataElements.map { (ns, ids) ->
+                ns to CborArray(ids.map { it.toDataItem() as DataItem }.toMutableList(), false) as DataItem
+            }.toTypedArray())
+        }
+        return cborMap(*entries.toTypedArray())
+    }
+
     /** A whole chain, minted together, with a document signed under its leaf. */
     class Minted(
         val rootKey: EcPrivateKey,
@@ -357,13 +374,36 @@ internal object Signed {
         minted: Minted? = null,
         transcriptBytes: ByteArray = Cbor.encode(Tagged(24, Bstr(Cbor.encode("a test session".toDataItem())))),
         useSignature: Boolean = false,
+        deviceAsserts: Map<String, Map<String, DataItem>> = emptyMap(),
+        keyAuthorizations: DataItem? = null,
+        /**
+         * Raw `DeviceNameSpaces` bytes, signed as given.
+         *
+         * The device authentication covers these, so a malformed value cannot be produced by
+         * mutating a finished response — the MAC fails first, which is the right order and makes
+         * the shape checks unreachable from outside. Supplying them here signs the malformed
+         * content, which is the only way a real device could ever present it.
+         */
+        deviceNameSpacesOverride: ByteArray? = null,
     ): Presented {
         val material = minted ?: chain()
         val deviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val readerKey = Crypto.createEcPrivateKey(EcCurve.P256)
-        val deviceNameSpaces = Cbor.encode(cborMap())
+        val deviceNameSpaces = deviceNameSpacesOverride ?: Cbor.encode(
+            cborMap(*deviceAsserts.map { (ns, elements) ->
+                ns to cborMap(*elements.map { it.key to it.value }.toTypedArray())
+            }.toTypedArray()),
+        )
 
-        val base = responseBytes(material, deviceKeyInfo = cborMap("deviceKey" to deviceKey.publicKey.toCoseKey().toDataItem()))
+        val deviceKeyInfo = if (keyAuthorizations == null) {
+            cborMap("deviceKey" to deviceKey.publicKey.toCoseKey().toDataItem())
+        } else {
+            cborMap(
+                "deviceKey" to deviceKey.publicKey.toCoseKey().toDataItem(),
+                "keyAuthorizations" to keyAuthorizations,
+            )
+        }
+        val base = responseBytes(material, deviceKeyInfo = deviceKeyInfo)
         val decoded = Cbor.decode(base)
         val document = decoded["documents"].asArray.single()
 

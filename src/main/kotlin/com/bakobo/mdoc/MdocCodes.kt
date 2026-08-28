@@ -391,6 +391,30 @@ object MdocCodes {
         hint = "Either the response was altered, or it was not signed by the device the issuer named.",
     )
 
+    val DEVICE_NAMESPACES_MALFORMED = ErrorCode(
+        "e.input.format.mdoc.device-namespaces.f",
+        title = "The device-signed elements are not shaped like elements.",
+        detail = "The device-signed namespaces could not be read: {reason}.",
+        args = listOf("reason"),
+        hint = "These are covered by the device's signature, so this is the device's own output.",
+    )
+
+    val DEVICE_UNSCOPED = ErrorCode(
+        "e.proof.device-signed.unscoped.f",
+        title = "The device asserted elements its issuer never authorized it to assert.",
+        detail = "The device signed {count} elements, and the security object sets no key authorizations at all.",
+        args = listOf("count"),
+        hint = "A scope the issuer never set is not a permissive scope.",
+    )
+
+    val DEVICE_UNAUTHORIZED = ErrorCode(
+        "e.proof.device-signed.unauthorized.f",
+        title = "The device asserted an element outside what its key was scoped to.",
+        detail = "The device signed {element} in {namespace}, which its key authorizations do not cover.",
+        args = listOf("element", "namespace"),
+        hint = "The device is who it says; the issuer did not let that key speak for this.",
+    )
+
     val TRANSCRIPT_MISSING = ErrorCode(
         "e.input.missing.mdoc.transcript.f",
         title = "I was given no session transcript.",
@@ -537,6 +561,9 @@ object MdocCodes {
         READER_KEY_MISSING,
         DEVICE_MAC_INVALID,
         DEVICE_SIGNATURE_INVALID,
+        DEVICE_NAMESPACES_MALFORMED,
+        DEVICE_UNSCOPED,
+        DEVICE_UNAUTHORIZED,
         TRANSCRIPT_MISSING,
         TRANSCRIPT_TOO_LARGE,
         TRANSCRIPT_MALFORMED,

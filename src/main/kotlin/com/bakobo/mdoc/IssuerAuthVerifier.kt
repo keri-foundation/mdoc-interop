@@ -126,9 +126,39 @@ object IssuerAuthVerifier {
             digestAlgorithm = decoded.tstr("digestAlgorithm"),
             valueDigests = readValueDigests(decoded.getOrNull("valueDigests")),
             deviceKey = (decoded.getOrNull("deviceKeyInfo") as? CborMap)?.getOrNull("deviceKey"),
+            keyAuthorizations = readKeyAuthorizations(
+                (decoded.getOrNull("deviceKeyInfo") as? CborMap)?.getOrNull("keyAuthorizations"),
+            ),
             docType = decoded.tstr("docType"),
             validity = readValidity(decoded.getOrNull("validityInfo")),
         )
+    }
+
+    /** `keyAuthorizations = {? "nameSpaces": [+ NameSpace], ? "dataElements": {...}}`. */
+    private fun readKeyAuthorizations(item: DataItem?): KeyAuthorizations? {
+        if (item == null) return null
+        if (item !is CborMap) malformed("keyAuthorizations is not a map")
+        val namespaces = (item.getOrNull("nameSpaces"))?.let { list ->
+            if (list !is CborArray) malformed("keyAuthorizations nameSpaces is not an array")
+            list.items.map {
+                if (it !is Tstr) malformed("a keyAuthorizations namespace is not a text string")
+                it.value
+            }.toSet()
+        }.orEmpty()
+        val elements = (item.getOrNull("dataElements"))?.let { map ->
+            if (map !is CborMap) malformed("keyAuthorizations dataElements is not a map")
+            map.items.entries.associate { (namespace, identifiers) ->
+                if (namespace !is Tstr) malformed("a keyAuthorizations dataElements key is not a namespace")
+                if (identifiers !is CborArray) {
+                    malformed("keyAuthorizations dataElements for ${namespace.value} is not an array")
+                }
+                namespace.value to identifiers.items.map {
+                    if (it !is Tstr) malformed("a keyAuthorizations element identifier is not text")
+                    it.value
+                }.toSet()
+            }
+        }.orEmpty()
+        return KeyAuthorizations(namespaces, elements)
     }
 
     private fun readValueDigests(item: DataItem?): Map<String, Map<Long, ByteArray>> {

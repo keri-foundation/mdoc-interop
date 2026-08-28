@@ -54,6 +54,8 @@ which one declined, which never ran, and how many attested elements were never s
 - **Multipaz appears nowhere in the public surface.** A disclosed element's value is an `MdocValue`
   of ours, not a Multipaz `DataItem`, so reading one does not make a wallet SDK's minor release your
   problem. See @k2zruo.
+- **A device may only assert what the issuer scoped its key to.** Device authentication proves the
+  holder was present; `keyAuthorizations` decides whether they were allowed to say it. See @jwzp2s.
 - **Every refusal has its own error code.** An expired MSO, an untrusted anchor and a tampered
   digest are three different facts, and a relying party is owed the difference. See @evqikj.
 
