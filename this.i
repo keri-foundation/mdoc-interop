@@ -279,6 +279,21 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         count total over reporting only what verified, because "six elements verified" is true of
         both a credential attesting six and one attesting seventeen, and only one of those is what
         a relying party thinks it is being told.
+    Nothing is published as an artifact, and that is a decision rather than an omission = decision:
+      id: fbjawo
+      why: >
+        No Maven coordinate, no repository, no version that means anything — a consumer builds from
+        source or, far more likely, calls the CLI. Chose that over publishing because there is no
+        JVM consumer to publish for: the only integration this library has is across a process
+        boundary (@ue3o4e), where nothing sees a Kotlin type at all. Publishing would mean a
+        coordinate, credentials in CI, and a compatibility promise, all for nobody. The stronger
+        reason is that a published coordinate is a promise, and the surface is not finished being
+        wrong: @k2zruo replaced the element value type after the review panel found Multipaz leaking
+        through it, and @ycx7po pinned a wire contract that had until then existed only as code. Both
+        landed the same day. Freezing that would have been freezing a mistake. Revisit when the OpenID4VP relying-party endpoint is built on the JVM — that is the first
+        thing that would link this directly rather than call it — and treat the version number as
+        beginning then, not retroactively. Recorded rather than left implicit because the review
+        panel raised it (DX-F4) and an unrecorded "not yet" is indistinguishable from an oversight.
     Multipaz appears nowhere in our public surface = decision:
       id: k2zruo
       why: >
