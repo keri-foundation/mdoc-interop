@@ -22,6 +22,7 @@ kotlin {
 
 dependencies {
     implementation(libs.multipaz)
+    implementation(libs.coroutines.core)
     testImplementation(kotlin("test"))
 }
 

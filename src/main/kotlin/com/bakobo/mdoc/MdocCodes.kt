@@ -90,6 +90,59 @@ object MdocCodes {
         hint = "This is the wallet's account of the exchange, not a problem with what it sent.",
     )
 
+    // ---------- the issuer's signature (M2) ----------
+
+    val SIGNER_MISSING = ErrorCode(
+        "e.input.missing.mdoc.signer.f",
+        title = "The response carries no certificate to check the issuer's signature against.",
+        detail = "The issuerAuth header has no x5chain, so there is no key to verify under.",
+        hint = "An mdoc without a document signer certificate cannot be verified by anyone.",
+    )
+
+    val SIGNER_UNREADABLE = ErrorCode(
+        "e.input.format.mdoc.signer.f",
+        title = "The document signer certificate cannot be read.",
+        detail = "The first entry of x5chain is not a certificate I can parse.",
+        hint = "x5chain carries DER, not PEM, and one certificate per entry.",
+    )
+
+    /**
+     * Deliberately a level below heti's `e.feature.unsupported.alg.f`, so a handler matching
+     * `e.feature.unsupported.alg.` catches both. Not a reuse of that code: its detail template is
+     * written for Ed25519 and a code's meaning never changes once shipped. ~3dls
+     */
+    val ALGORITHM_UNSUPPORTED = ErrorCode(
+        "e.feature.unsupported.alg.cose.f",
+        title = "The issuer signed with an algorithm I don't verify.",
+        detail = "The signature declares COSE algorithm {alg}, and I verify ES256, ES384 and ES512.",
+        args = listOf("alg"),
+        hint = "Nothing about the credential is wrong; this build does not implement that curve.",
+    )
+
+    val ISSUER_SIGNATURE_INVALID = ErrorCode(
+        "e.proof.issuer-auth.sig.f",
+        title = "The issuer's signature does not verify.",
+        detail = "The signature over the security object does not verify under the key in {subject}.",
+        args = listOf("subject"),
+        hint = "Either the response was altered in transit, or it was not signed by that key.",
+    )
+
+    val MSO_MALFORMED = ErrorCode(
+        "e.input.format.mdoc.mso.f",
+        title = "The signed security object is not shaped like one.",
+        detail = "The security object could not be read: {reason}.",
+        args = listOf("reason"),
+        hint = "The signature verified, so this is the issuer's own output and worth reporting.",
+    )
+
+    val DOCTYPE_MISMATCH = ErrorCode(
+        "e.proof.issuer-auth.doctype.f",
+        title = "The document claims to be a kind the issuer did not attest.",
+        detail = "The document says it is {claimed}, and the signed security object attests {attested}.",
+        args = listOf("claimed", "attested"),
+        hint = "A security object for one document type attached to another proves nothing about it.",
+    )
+
     /** Every code above. The suite asserts this is complete, legal, and collision-free. */
     val all: List<ErrorCode> = listOf(
         RESPONSE_MISSING,
@@ -102,5 +155,11 @@ object MdocCodes {
         VERSION_UNSUPPORTED,
         NO_DOCUMENTS,
         DEVICE_REPORTED_FAILURE,
+        SIGNER_MISSING,
+        SIGNER_UNREADABLE,
+        ALGORITHM_UNSUPPORTED,
+        ISSUER_SIGNATURE_INVALID,
+        MSO_MALFORMED,
+        DOCTYPE_MISMATCH,
     )
 }

@@ -1,0 +1,38 @@
+package com.bakobo.mdoc
+
+import kotlin.time.Instant
+import org.multipaz.cbor.DataItem
+
+/**
+ * The Mobile Security Object: what the issuer actually signed.
+ *
+ * Reached only after the signature over it verifies (`this.i` @lhzg44), so every field here is
+ * attributable to whoever holds the signing key. Whether that party is anyone we trust is a
+ * different question, and one M2 does not answer (@omrpvk).
+ */
+class Mso internal constructor(
+    val version: String,
+    val digestAlgorithm: String,
+    /** namespace to (digestID to digest). The issuer's commitment to every attested element. */
+    val valueDigests: Map<String, Map<Long, ByteArray>>,
+    val deviceKey: DataItem?,
+    val docType: String,
+    val validity: ValidityInfo,
+) {
+    /** How many elements the issuer attested, disclosed or not. */
+    val attestedElementCount: Int get() = valueDigests.values.sumOf { it.size }
+}
+
+/**
+ * The window the issuer put on its own attestation.
+ *
+ * [expectedUpdate] is the issuer's advice about when a fresher credential should exist. It is
+ * advice: a credential past it has not expired, and treating it as expiry would refuse credentials
+ * the issuer still stands behind.
+ */
+class ValidityInfo internal constructor(
+    val signed: Instant,
+    val validFrom: Instant,
+    val validUntil: Instant,
+    val expectedUpdate: Instant?,
+)

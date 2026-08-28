@@ -1,12 +1,17 @@
 [versions]
 kotlin = "2.4.10"
 kover = "0.9.9"
+# Multipaz's whole Crypto surface is suspend (this.i @2aimcr), so coroutines are a direct
+# dependency rather than a transitive accident -- runBlocking is how the tests and, later, the CLI
+# cross back to a blocking world.
+coroutines = "1.10.2"
 # Multipaz supplies primitives only -- CBOR, COSE_Sign1, X.509 -- never the verdict.
 # See this.i @lggyhp before widening how this dependency is used.
 multipaz = "0.100.0"
 
 [libraries]
 multipaz = { module = "org.multipaz:multipaz", version.ref = "multipaz" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
