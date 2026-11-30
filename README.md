@@ -1,15 +1,17 @@
 # mdoc-interop
 
-[![CI](https://github.com/bakobo/mdoc-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/bakobo/mdoc-interop/actions/workflows/ci.yml)
+[![CI](https://github.com/keri-foundation/mdoc-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/keri-foundation/mdoc-interop/actions/workflows/ci.yml)
 
 Verify ISO 18013-5 mdocs to a standard a relying party can sign its name to.
+
+> **Status: incubating.** mdoc-interop was developed at [Bakobo](https://bakobo.com) and is published here under Apache-2.0 for the KERI and verifiable-credential community. Interfaces, error codes and the evidence record's shape may still change. To contribute, see [`CONTRIBUTING.md`](CONTRIBUTING.md); to report a vulnerability, [`SECURITY.md`](SECURITY.md).
 
 Given mdoc bytes, a set of IACA trust anchors, and the instant to judge them against, this returns
 a verdict **and an evidence record naming every check that ran**. That second half is the point: the claim "this was verified on date X per policy Y" is worth exactly what the verifier can enumerate about what it meant. It is the inbound half of the ISO side of an interoperability program.
 
 ## Where things stand
 
-**M1-M7 are built** — the whole inbound sequence, at 237 tests and 100% branch coverage.
+**M1-M7 are built** — the whole inbound sequence, at 289 tests and 100% branch coverage.
 [`docs/plan.md`](docs/plan.md) is the sequence, the oracles, and what counts as done; what each
 milestone actually required, and where it differed from the plan, is in the commit for it.
 
@@ -82,3 +84,7 @@ have a JRE rather than a JDK — `java` alone is not enough, the toolchain needs
 ```sh
 sudo apt install openjdk-25-jdk     # Debian/Ubuntu
 ```
+
+## License
+
+Apache-2.0; see [`LICENSE`](LICENSE). Two kinds of third-party test material are vendored under their own terms: the ISO 18013-5 Annex D vectors in `src/test/kotlin/com/bakobo/mdoc/vectors/AnnexD.kt`, copied from Multipaz under Apache-2.0 with their original header, and two certificates described in `src/test/resources/vendor/PROVENANCE.md`.
