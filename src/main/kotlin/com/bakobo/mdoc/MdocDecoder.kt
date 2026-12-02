@@ -34,7 +34,7 @@ object MdocDecoder {
 
         // 2. Structure, by a pass that cannot recurse and cannot be made to allocate.
         val scan = try {
-            CborScan.scan(bytes, limits.maxDepth)
+            CborScan.scan(bytes, limits.maxDepth, collectTaggedBstrRanges = true)
         } catch (failure: CborScan.Failed) {
             if (failure.tooDeep) throw MdocCodes.RESPONSE_TOO_DEEP("limit" to limits.maxDepth)
             throw MdocCodes.RESPONSE_NOT_CBOR("offset" to failure.offset)
@@ -52,7 +52,7 @@ object MdocDecoder {
         } catch (e: IllegalArgumentException) {
             throw MdocCodes.RESPONSE_NOT_CBOR("offset" to 0)
         }
-        val actualEntries = countMapEntries(root)
+        val actualEntries = CborScan.countMapEntries(root)
         if (actualEntries != scan.declaredMapEntries) {
             throw MdocCodes.RESPONSE_DUPLICATE_KEY(
                 "declared" to scan.declaredMapEntries,
@@ -63,18 +63,17 @@ object MdocDecoder {
         // 4. Meaning.
         val response = readResponse(root)
 
-        // 5. Prove the wrapper bytes we will later digest are the issuer's, not our re-encoding of
-        //    them (@hqkuhi). Multipaz returns a parsed item rather than the range it came from, so
-        //    the only honest way to hold "these are the signed bytes" is to find them in the input.
-        //
-        //    The search runs over ISO-8859-1 strings rather than a hand-rolled byte scan: that
-        //    charset maps every byte to exactly one character and back, so the comparison is
-        //    byte-for-byte, and `String.contains` is a primitive that has been right for decades.
-        val haystack = String(bytes, Charsets.ISO_8859_1)
+        // 5. Prove the wrapper bytes we will digest occur as complete tag-24 byte strings in the
+        //    input (@hqkuhi). The structural pass recorded their ranges once. ISO-8859-1 maps
+        //    every byte to one character, so set membership is exact byte equality, and building
+        //    the set plus checking all items is linear in the bounded response size.
+        val wrappers = scan.taggedBstrRanges.mapTo(HashSet()) { range ->
+            String(bytes, range.start, range.end - range.start, Charsets.ISO_8859_1)
+        }
         for (document in response.documents) {
             for (items in document.issuerSigned.nameSpaces.values) {
                 for (item in items) {
-                    if (!haystack.contains(String(item.encodedBytes, Charsets.ISO_8859_1))) {
+                    if (String(item.encodedBytes, Charsets.ISO_8859_1) !in wrappers) {
                         throw MdocCodes.ITEM_ENCODING_UNREPRODUCIBLE(
                             "element" to item.elementIdentifier,
                         )
@@ -243,19 +242,6 @@ object MdocDecoder {
             deviceSignature = auth.getOrNull("deviceSignature"),
             deviceMac = auth.getOrNull("deviceMac"),
         )
-    }
-
-    /**
-     * Counts entries in every map the decoded tree holds. Compared against what the encoding
-     * declared, this is what catches a duplicated key, which the decoder itself does not report.
-     * Recursion is safe here and only here: the depth bound has already run.
-     */
-    private fun countMapEntries(item: DataItem): Long = when (item) {
-        is CborMap -> item.items.size.toLong() +
-            item.items.entries.sumOf { countMapEntries(it.key) + countMapEntries(it.value) }
-        is CborArray -> item.items.sumOf { countMapEntries(it) }
-        is Tagged -> countMapEntries(item.taggedItem)
-        else -> 0L
     }
 
     // ---------- small readers that turn a missing or mistyped member into one refusal ----------

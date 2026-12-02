@@ -4,8 +4,8 @@ import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.DataItem
 
 /**
- * A structural pass over CBOR bytes that allocates nothing proportional to the input and never
- * recurses.
+ * A structural pass over CBOR bytes that never recurses. Its default scan allocates nothing
+ * proportional to the input; the response door can opt into recording tag-24 byte-string ranges.
  *
  * It exists because the checks that matter cannot be made by the decoder that comes after it.
  * Measured against Multipaz 0.100.0 on 2026-08-28: `Cbor.decode` recurses, and 10,000 nested arrays
@@ -57,7 +57,9 @@ internal object CborScan {
         }
     }
 
-    class Result(val end: Int, val declaredMapEntries: Long)
+    class Result(val end: Int, val declaredMapEntries: Long, val taggedBstrRanges: List<ByteRange>)
+
+    class ByteRange(val start: Int, val end: Int)
 
     /** Why a scan stopped. Mapped to codes by the caller, since the door owns the vocabulary. */
     class Failed(val tooDeep: Boolean, val offset: Int) : Exception()
@@ -65,13 +67,19 @@ internal object CborScan {
     private const val BREAK = 0xFF
 
     /** One open container: how many items it still owes, and what it is. */
-    private class Frame(var remaining: Long, val indefinite: Boolean, val isMap: Boolean) {
+    private class Frame(
+        var remaining: Long,
+        val indefinite: Boolean,
+        val isMap: Boolean,
+        val tag24Start: Int? = null,
+    ) {
         var seen: Long = 0
     }
 
-    fun scan(bytes: ByteArray, maxDepth: Int): Result {
+    fun scan(bytes: ByteArray, maxDepth: Int, collectTaggedBstrRanges: Boolean = false): Result {
         var offset = 0
         var declaredMapEntries = 0L
+        val taggedBstrRanges = ArrayList<ByteRange>()
         val stack = ArrayList<Frame>()
         // The top level owes exactly one item. Modelling it as a frame means the loop has one shape.
         stack.add(Frame(remaining = 1, indefinite = false, isMap = false))
@@ -80,7 +88,7 @@ internal object CborScan {
             while (stack.isNotEmpty() && !stack.last().indefinite && stack.last().remaining == 0L) {
                 stack.removeAt(stack.size - 1)
             }
-            if (stack.isEmpty()) return Result(offset, declaredMapEntries)
+            if (stack.isEmpty()) return Result(offset, declaredMapEntries, taggedBstrRanges)
             if (offset >= bytes.size) throw Failed(tooDeep = false, offset = offset)
 
             val head = bytes[offset].toInt() and 0xFF
@@ -138,6 +146,9 @@ internal object CborScan {
                     } else {
                         if (offset + value > bytes.size) throw Failed(tooDeep = false, offset = start)
                         offset += value.toInt()
+                        if (major == 2 && collectTaggedBstrRanges) {
+                            stack.last().tag24Start?.let { taggedBstrRanges.add(ByteRange(it, offset)) }
+                        }
                     }
                 }
                 4 -> push(stack, Frame(value, indefinite, isMap = false), maxDepth, start)
@@ -145,13 +156,28 @@ internal object CborScan {
                     if (!indefinite) declaredMapEntries += value
                     push(stack, Frame(value * 2, indefinite, isMap = true), maxDepth, start)
                 }
-                6 -> push(stack, Frame(1, indefinite = false, isMap = false), maxDepth, start)
+                6 -> push(
+                    stack,
+                    Frame(1, indefinite = false, isMap = false,
+                        tag24Start = if (collectTaggedBstrRanges && value == 24L) start else null),
+                    maxDepth,
+                    start,
+                )
                 // Major type 7 -- simple values and floats -- and major types 0 and 1 are
                 // complete at their head; any payload they have was consumed by the width read
                 // above, so there is nothing left to walk into.
                 else -> {}
             }
         }
+    }
+
+    /** Compare the encoding's map-entry count with the decoded tree, which may have lost keys. */
+    fun countMapEntries(item: DataItem): Long = when (item) {
+        is org.multipaz.cbor.CborMap -> item.items.size.toLong() +
+            item.items.entries.sumOf { countMapEntries(it.key) + countMapEntries(it.value) }
+        is org.multipaz.cbor.CborArray -> item.items.sumOf { countMapEntries(it) }
+        is org.multipaz.cbor.Tagged -> countMapEntries(item.taggedItem)
+        else -> 0L
     }
 
     private fun push(stack: ArrayList<Frame>, frame: Frame, maxDepth: Int, offset: Int) {
