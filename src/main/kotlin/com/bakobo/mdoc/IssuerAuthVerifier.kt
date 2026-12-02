@@ -48,9 +48,9 @@ object IssuerAuthVerifier {
     suspend fun verify(document: DecodedDocument): VerifiedIssuerAuth {
         val auth = document.issuerSigned.issuerAuth
 
-        val certificate = signerCertificate(auth)
         val algorithm = ALGORITHMS[auth.algorithm]
             ?: throw MdocCodes.ALGORITHM_UNSUPPORTED("alg" to (auth.algorithm ?: "none"))
+        val certificate = signerCertificate(auth)
 
         // The bytes COSE_Sign1 actually signs, which are not the payload alone. Getting this
         // structure wrong produces a verifier that rejects every real credential, or -- far worse,
@@ -120,6 +120,11 @@ object IssuerAuthVerifier {
         val decoded = CborScan.decodeNested(inner.value)
             ?: malformed("the security object is not CBOR I will decode")
         if (decoded !is CborMap) malformed("the security object is not a map")
+        val declared = CborScan.scan(inner.value, CborScan.NESTED_MAX_DEPTH).declaredMapEntries
+        val actual = CborScan.countMapEntries(decoded)
+        if (declared != actual) {
+            throw MdocCodes.MSO_DUPLICATE_KEY("declared" to declared, "actual" to actual)
+        }
 
         return Mso(
             version = decoded.tstr("version"),

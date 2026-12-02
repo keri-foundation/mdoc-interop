@@ -77,6 +77,15 @@ class CborScanTest {
     }
 
     @Test
+    fun `range collection records only definite tag 24 byte strings`() {
+        assertTrue(CborScan.scan(bytes("d8184100"), 32).taggedBstrRanges.isEmpty())
+        val range = CborScan.scan(bytes("82d8184100d8184101"), 32, true).taggedBstrRanges
+        assertEquals(listOf(1 to 5, 5 to 9), range.map { it.start to it.end })
+        assertTrue(CborScan.scan(bytes("d81801"), 32, true).taggedBstrRanges.isEmpty())
+        assertTrue(CborScan.scan(bytes("d8185f4100ff"), 32, true).taggedBstrRanges.isEmpty())
+    }
+
+    @Test
     fun `simple values and floats are walked`() {
         assertEquals(1, scan("f5").end)            // true
         assertEquals(2, scan("f820").end)          // simple(32)
