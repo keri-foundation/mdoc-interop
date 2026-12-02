@@ -201,31 +201,53 @@ object MdocDecoder {
         val array = item.items
         if (array.size != 4) malformed("issuerAuth is not a four-element COSE_Sign1")
         val protectedBytes = array[0].asBstrOrNull() ?: malformed("issuerAuth has no protected header")
-        val unprotected = (array[1] as? CborMap)?.items.orEmpty()
+        val unprotectedHeader = array[1] as? CborMap
+            ?: malformed("issuerAuth's unprotected header is not a map")
+        val unprotected = unprotectedHeader.items
         val payload = array[2].asBstrOrNull() ?: malformed("issuerAuth carries no payload")
         val signature = array[3].asBstrOrNull() ?: malformed("issuerAuth carries no signature")
 
-        val algorithm = if (protectedBytes.isEmpty()) null else {
+        val protected = if (protectedBytes.isEmpty()) null else {
             val header = CborScan.decodeNested(protectedBytes)
                 ?: malformed("issuerAuth's protected header is not CBOR I will decode")
-            (header as? CborMap)?.getOrNull(COSE_LABEL_ALG)?.let {
-                it.asNumberOrNull() ?: malformed("issuerAuth declares a non-numeric algorithm")
+            if (header !is CborMap) malformed("issuerAuth's protected header is not a map")
+            val declared = CborScan.scan(protectedBytes, CborScan.NESTED_MAX_DEPTH).declaredMapEntries
+            val actual = CborScan.countMapEntries(header)
+            if (declared != actual) {
+                throw MdocCodes.COSE_HEADER_DUPLICATE_KEY("declared" to declared, "actual" to actual)
             }
+            header
+        }
+        val algorithm = protected?.getOrNull(COSE_LABEL_ALG)?.let {
+            it.asNumberOrNull() ?: malformed("issuerAuth declares a non-numeric algorithm")
         }
 
-        val chainItem = unprotected.entries
+        if (unprotected.keys.any { it is CborInt && it.asNumber == COSE_LABEL_ALG }) {
+            throw MdocCodes.UNPROTECTED_ALGORITHM()
+        }
+
+        val unprotectedChainItem = unprotected.entries
             .firstOrNull { val label = it.key; label is CborInt && label.asNumber == COSE_LABEL_X5CHAIN }
             ?.value
-        val chain = when {
-            chainItem == null -> emptyList()
-            // RFC 9360: one certificate may appear bare rather than wrapped in an array.
-            chainItem is CborArray -> chainItem.items.map {
-                it.asBstrOrNull() ?: malformed("a certificate in x5chain is not a byte string")
-            }
-            else -> listOf(chainItem.asBstrOrNull() ?: malformed("x5chain is not a byte string"))
+        val protectedChain = protected?.getOrNull(COSE_LABEL_X5CHAIN)?.let { readChain(it) }
+        val unprotectedChain = unprotectedChainItem?.let { readChain(it) }
+        if (protectedChain != null && unprotectedChain != null &&
+            (protectedChain.size != unprotectedChain.size ||
+                protectedChain.indices.any { !protectedChain[it].contentEquals(unprotectedChain[it]) })
+        ) {
+            throw MdocCodes.CONFLICTING_CHAIN()
         }
+        val chain = protectedChain ?: unprotectedChain ?: emptyList()
 
         return IssuerAuth(algorithm, chain, protectedBytes, payload, signature)
+    }
+
+    private fun readChain(chainItem: DataItem): List<ByteArray> = when (chainItem) {
+        // RFC 9360: one certificate may appear bare rather than wrapped in an array.
+        is CborArray -> chainItem.items.map {
+            it.asBstrOrNull() ?: malformed("a certificate in x5chain is not a byte string")
+        }
+        else -> listOf(chainItem.asBstrOrNull() ?: malformed("x5chain is not a byte string"))
     }
 
     private fun readDeviceSigned(item: DataItem): DeviceSigned {
