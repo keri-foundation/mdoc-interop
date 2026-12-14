@@ -1,0 +1,73 @@
+# CodeQL over this repository's Kotlin and its workflows. Action SHAs were resolved from the tag in
+# each trailing comment and verified to run on node24; re-verify when bumping them:
+#
+#   curl -sL https://raw.githubusercontent.com/<org>/<action>/<tag>/action.yml | grep -E '^\s*using:'
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, because a scanner that only runs on your commits never finds the vulnerability that
+    # was disclosed after you stopped touching the file. Monday early, off the hour: GitHub drops
+    # scheduled jobs under load at popular times, and :17 is not a popular time.
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # The whole point: without this the analysis runs and has nowhere to publish a finding.
+      security-events: write
+      contents: read
+    strategy:
+      # One language's failure should not hide another's findings.
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual
+          - language: actions
+            build-mode: none
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The same JDK and Gradle setup as ci.yml, so CodeQL sees the build CI sees.
+      - if: matrix.build-mode == 'manual'
+        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - if: matrix.build-mode == 'manual'
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@977e6ceaea7361825998245d787fa3b4d6b9e5df # codeql-bundle-v2.27.0
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          # security-and-quality over the default security-extended: this is a small codebase
+          # where the maintenance cost of the extra quality queries is low and the signal is real.
+          queries: security-and-quality
+
+      # Kotlin is extracted while it compiles, so the analysis needs a real build. assemble
+      # compiles main and test sources without running the tests, which ci.yml already does.
+      - if: matrix.build-mode == 'manual'
+        name: Build
+        run: ./gradlew --no-daemon assemble testClasses
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@977e6ceaea7361825998245d787fa3b4d6b9e5df # codeql-bundle-v2.27.0
+        with:
+          category: "/language:${{ matrix.language }}"
