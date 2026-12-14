@@ -4,7 +4,7 @@
 
 Verify ISO 18013-5 mdocs to a standard a relying party can sign its name to.
 
-> **Status: incubating.** mdoc-interop was developed at [Bakobo](https://bakobo.com) and is published here under Apache-2.0 for the KERI and verifiable-credential community. Interfaces, error codes and the evidence record's shape may still change. To contribute, see [`CONTRIBUTING.md`](CONTRIBUTING.md); to report a vulnerability, [`SECURITY.md`](SECURITY.md).
+> **Status: pre-release.** mdoc-interop is published under Apache-2.0 for the KERI and verifiable-credential community. Interfaces, error codes and the evidence record's shape may still change. To contribute, see [`CONTRIBUTING.md`](CONTRIBUTING.md); to report a vulnerability, [`SECURITY.md`](SECURITY.md).
 
 Given mdoc bytes, a set of IACA trust anchors, and the instant to judge them against, this returns
 a verdict **and an evidence record naming every check that ran**. That second half is the point: the claim "this was verified on date X per policy Y" is worth exactly what the verifier can enumerate about what it meant. It is the inbound half of the ISO side of an interoperability program.
