@@ -1,6 +1,7 @@
 # mdoc-interop
 
 [![CI](https://github.com/keri-foundation/mdoc-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/keri-foundation/mdoc-interop/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/keri-foundation/mdoc-interop/actions/workflows/codeql.yml/badge.svg)](https://github.com/keri-foundation/mdoc-interop/actions/workflows/codeql.yml)
 
 Verify ISO 18013-5 mdocs to a standard a relying party can sign its name to.
 
