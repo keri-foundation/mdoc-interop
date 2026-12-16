@@ -148,6 +148,12 @@ class IssuerAuthVerifierTest {
     }
 
     @Test
+    fun `unsupported algorithm refuses before an unreadable signer certificate`() {
+        val e = refusal(withAuth(document(), algorithm = -8L, chain = listOf(byteArrayOf(0x00))))
+        assertEquals("e.feature.unsupported.alg.cose.f", e.error.code)
+    }
+
+    @Test
     fun `a missing algorithm is reported as unsupported and names that it was absent`() {
         val e = refusal(withAuth(document(), algorithm = null))
         assertEquals("e.feature.unsupported.alg.cose.f", e.error.code)

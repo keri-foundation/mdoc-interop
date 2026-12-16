@@ -2,11 +2,13 @@ package com.bakobo.mdoc
 
 import com.bakobo.mdoc.vectors.AnnexD
 import org.multipaz.cbor.toDataItem
+import org.multipaz.cbor.Bstr
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.system.measureTimeMillis
 
 /**
  * M1: the door. Size, then shape, then meaning -- and nothing past the door until each has run.
@@ -188,6 +190,27 @@ class MdocDecoderTest {
         val e = assertFailsWith<Refusal> { MdocDecoder.decode(widened) }
         assertEquals("e.input.format.mdoc.item-encoding.f", e.error.code)
         assertTrue(e.message!!.contains("family_name"))
+    }
+
+    @Test
+    fun `periodic near-limit response with many elements decodes within one second`(): Unit {
+        // Annex D does not exercise the byte ceiling. An opaque 1.8 MB periodic field precedes
+        // 3,000 distinct IssuerSignedItems. The old step 5 searched that field once per item,
+        // before signature verification; the new scan records the item ranges only once. Measured
+        // on JDK 25, 2026-11-04: 5,695 ms before the change and 128 ms after it.
+        val items = Array(3_000) { Build.signedItem(digestId = it.toLong().toDataItem()) }
+        val bytes = Build.encode(Build.map(
+            "padding" to Bstr(ByteArray(1_800_000) { 'a'.code.toByte() }),
+            "version" to "1.0".toDataItem(),
+            "documents" to Build.array(Build.document(issuerSigned = Build.issuerSigned(
+                nameSpaces = Build.map("org.iso.18013.5.1" to Build.array(*items)),
+            ))),
+            "status" to 0L.toDataItem(),
+        ))
+        assertTrue(bytes.size <= DecodeLimits.DEFAULT.maxBytes)
+        val elapsed = measureTimeMillis { MdocDecoder.decode(bytes) }
+        println("periodic element decode: ${elapsed}ms")
+        assertTrue(elapsed < 1_000, "decoding took ${elapsed}ms, before signature verification")
     }
 
     /** Rewrites the first `#6.24(bstr)` header from `58 LL` to `59 00 LL`. */

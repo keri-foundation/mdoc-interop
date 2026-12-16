@@ -127,6 +127,28 @@ object MdocCodes {
         hint = "Nothing about the credential is wrong; this build does not implement that curve.",
     )
 
+    val UNPROTECTED_ALGORITHM = ErrorCode(
+        "e.input.format.mdoc.cose-unprotected-alg.f",
+        title = "The issuer put an algorithm in a COSE header that is not signed.",
+        detail = "The unprotected header declares an algorithm, so the signature's algorithm is ambiguous.",
+        hint = "Declare the algorithm only in the protected header.",
+    )
+
+    val CONFLICTING_CHAIN = ErrorCode(
+        "e.input.format.mdoc.cose-conflicting-chain.f",
+        title = "The COSE headers disagree about the issuer's certificate chain.",
+        detail = "The protected and unprotected headers carry different x5chain certificates.",
+        hint = "Supply one chain, or identical chains in both locations.",
+    )
+
+    val COSE_HEADER_DUPLICATE_KEY = ErrorCode(
+        "e.input.format.mdoc.cose-dup-key.f",
+        title = "The protected COSE header repeats a map key.",
+        detail = "The protected header declares {declared} map entries but decodes to {actual} distinct entries.",
+        args = listOf("declared", "actual"),
+        hint = "A repeated algorithm or certificate-chain label can make two verifiers choose different inputs.",
+    )
+
     val ISSUER_SIGNATURE_INVALID = ErrorCode(
         "e.proof.issuer-auth.sig.f",
         title = "The issuer's signature does not verify.",
@@ -141,6 +163,14 @@ object MdocCodes {
         detail = "The security object could not be read: {reason}.",
         args = listOf("reason"),
         hint = "The signature verified, so this is the issuer's own output and worth reporting.",
+    )
+
+    val MSO_DUPLICATE_KEY = ErrorCode(
+        "e.input.format.mdoc.mso.dup-key.f",
+        title = "The signed security object repeats a map key.",
+        detail = "The security object declares {declared} map entries but decodes to {actual} distinct entries.",
+        args = listOf("declared", "actual"),
+        hint = "A duplicate digest identifier could make two readers disagree about what the issuer attested.",
     )
 
     val DOCTYPE_MISMATCH = ErrorCode(
@@ -545,8 +575,12 @@ object MdocCodes {
         SIGNER_MISSING,
         SIGNER_UNREADABLE,
         ALGORITHM_UNSUPPORTED,
+        UNPROTECTED_ALGORITHM,
+        CONFLICTING_CHAIN,
+        COSE_HEADER_DUPLICATE_KEY,
         ISSUER_SIGNATURE_INVALID,
         MSO_MALFORMED,
+        MSO_DUPLICATE_KEY,
         DOCTYPE_MISMATCH,
         DIGEST_ALGORITHM_UNSUPPORTED,
         DUPLICATE_DIGEST_ID,

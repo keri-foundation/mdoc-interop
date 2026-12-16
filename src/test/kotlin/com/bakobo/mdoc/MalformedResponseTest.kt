@@ -190,9 +190,25 @@ class MalformedResponseTest {
     }
 
     @Test
-    fun `an unprotected header that is not a map leaves the chain empty rather than failing`() {
-        val auth = Build.issuerAuth(unprotected = Build.array())
-        assertTrue(MdocDecoder.decode(withAuth(auth)).documents.single().issuerSigned.issuerAuth.x5Chain.isEmpty())
+    fun `an unprotected header that is not a map is refused even with a protected chain`() {
+        val header = Build.mapOfLong(1L to (-7L), 33L to byteArrayOf(1).toDataItem())
+        val auth = Build.issuerAuth(
+            protectedHeader = Build.encode(header).toDataItem(),
+            unprotected = Build.array(),
+        )
+        assertTrue(shapeFailure(withAuth(auth)).contains("unprotected header is not a map"))
+    }
+
+    @Test
+    fun `a protected header with duplicate x5chain labels is refused before key selection`(): Unit {
+        // {1: -7, 33: h'01', 33: h'02'}; Multipaz otherwise retains only the last chain.
+        val duplicate = byteArrayOf(0xA3.toByte(), 0x01, 0x26, 0x18, 0x21, 0x41, 0x01,
+            0x18, 0x21, 0x41, 0x02)
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(withAuth(Build.issuerAuth(
+            protectedHeader = duplicate.toDataItem(),
+            unprotected = Build.mapOfLong(33L to byteArrayOf(2).toDataItem()),
+        ))) }
+        assertEquals("e.input.format.mdoc.cose-dup-key.f", e.error.code)
     }
 
     @Test
@@ -208,9 +224,76 @@ class MalformedResponseTest {
     }
 
     @Test
-    fun `a protected header that is not a map declares no algorithm`() {
+    fun `a protected header that is not a map is refused`() {
         val auth = Build.issuerAuth(protectedHeader = Build.encode(Build.array()).toDataItem())
-        assertEquals(null, MdocDecoder.decode(withAuth(auth)).documents.single().issuerSigned.issuerAuth.algorithm)
+        assertTrue(shapeFailure(withAuth(auth)).contains("protected header is not a map"))
+    }
+
+    @Test
+    fun `an algorithm only in the unprotected header is refused`(): Unit {
+        val auth = Build.issuerAuth(
+            protectedHeader = Build.encode(Build.map()).toDataItem(),
+            unprotected = Build.mapOfLong(1L to (-7L), 33L to ByteArray(4).toDataItem()),
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(withAuth(auth)) }
+        assertEquals("e.input.format.mdoc.cose-unprotected-alg.f", e.error.code)
+    }
+
+    @Test
+    fun `conflicting protected and unprotected algorithms are refused`(): Unit {
+        val auth = Build.issuerAuth(
+            unprotected = Build.mapOfLong(1L to (-35L), 33L to ByteArray(4).toDataItem()),
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(withAuth(auth)) }
+        assertEquals("e.input.format.mdoc.cose-unprotected-alg.f", e.error.code)
+    }
+
+    @Test
+    fun `a protected x5chain cannot be paired with a different unprotected certificate`(): Unit {
+        val header = Build.mapOfLong(1L to (-7L), 33L to byteArrayOf(1).toDataItem())
+        val auth = Build.issuerAuth(
+            protectedHeader = Build.encode(header).toDataItem(),
+            unprotected = Build.mapOfLong(33L to byteArrayOf(2).toDataItem()),
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(withAuth(auth)) }
+        assertEquals("e.input.format.mdoc.cose-conflicting-chain.f", e.error.code)
+    }
+
+    @Test
+    fun `a protected-only x5chain is read as the signer certificate`(): Unit {
+        // Annex D has no protected-chain vector. RFC 9360 permits the placement; this row checks
+        // the parser's choice using distinct bytes, while Annex D checks the unprotected path.
+        val certificate = byteArrayOf(1, 2, 3)
+        val auth = Build.issuerAuth(
+            protectedHeader = Build.encode(Build.mapOfLong(1L to (-7L), 33L to certificate.toDataItem())).toDataItem(),
+            unprotected = Build.mapOfLong(),
+        )
+        val decoded = MdocDecoder.decode(withAuth(auth)).documents.single().issuerSigned.issuerAuth
+        assertTrue(decoded.x5Chain.single().contentEquals(certificate))
+    }
+
+    @Test
+    fun `identical x5chain copies in both headers agree`(): Unit {
+        val certificate = byteArrayOf(1, 2, 3)
+        val auth = Build.issuerAuth(
+            protectedHeader = Build.encode(Build.mapOfLong(1L to (-7L), 33L to certificate.toDataItem())).toDataItem(),
+            unprotected = Build.mapOfLong(33L to certificate.toDataItem()),
+        )
+        val decoded = MdocDecoder.decode(withAuth(auth)).documents.single().issuerSigned.issuerAuth
+        assertTrue(decoded.x5Chain.single().contentEquals(certificate))
+    }
+
+    @Test
+    fun `duplicate x5chain lists with different numbers of certificates conflict`(): Unit {
+        val certificate = byteArrayOf(1, 2, 3)
+        val auth = Build.issuerAuth(
+            protectedHeader = Build.encode(Build.mapOfLong(1L to (-7L), 33L to certificate.toDataItem())).toDataItem(),
+            unprotected = Build.mapOfLong(33L to Build.array(
+                certificate.toDataItem(), byteArrayOf(4).toDataItem(),
+            )),
+        )
+        val e = assertFailsWith<Refusal> { MdocDecoder.decode(withAuth(auth)) }
+        assertEquals("e.input.format.mdoc.cose-conflicting-chain.f", e.error.code)
     }
 
     @Test

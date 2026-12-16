@@ -2,8 +2,10 @@ package com.bakobo.mdoc
 
 import kotlinx.coroutines.runBlocking
 import org.multipaz.cbor.Bstr
+import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.CborArray
 import org.multipaz.cbor.DataItem
+import org.multipaz.cbor.Tagged
 import org.multipaz.cbor.toDataItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,6 +69,24 @@ class MsoShapeTest {
             Signed.mso(valueDigests = Signed.cborMap("ns" to "not a map".toDataItem())),
             "valueDigests for ns is not a map",
         )
+    }
+
+    @Test
+    fun `a repeated digest identifier in the signed valueDigests is refused`(): Unit = runBlocking {
+        // Annex D has no duplicate digest ID. This negative fixture is signed with Signed's
+        // independent test key; the refusal must happen after signature verification, while
+        // reading the authenticated MSO. Multipaz otherwise collapses the two entries.
+        val original = Cbor.encode(Signed.mso())
+        val prefix = byteArrayOf(0xA1.toByte(), 0x01, 0x58, 0x20)
+        val start = original.indices.first { at ->
+            at + prefix.size <= original.size && prefix.indices.all { original[at + it] == prefix[it] }
+        }
+        val entry = original.copyOfRange(start + 1, start + 36)
+        val duplicated = original.copyOfRange(0, start) + byteArrayOf(0xA2.toByte()) + entry + entry +
+            original.copyOfRange(start + 36, original.size)
+        val doc = Signed.document(Cbor.encode(Tagged(24, Bstr(duplicated))))
+        val e = assertFailsWith<Refusal> { IssuerAuthVerifier.verify(doc) }
+        assertEquals("e.input.format.mdoc.mso.dup-key.f", e.error.code)
     }
 
     @Test

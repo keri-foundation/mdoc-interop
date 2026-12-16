@@ -335,11 +335,51 @@ Verify ISO mdocs to an evidentiary standard a relying party can attest to = goal
         wrapper is re-encoded from the retained content, and — because @zx4iht forbids trusting a
         re-encoding — the decoder then requires the re-encoded bytes to appear verbatim in the
         response before anything digests them. An element that fails that check is refused rather
-        than guessed at. Chose refusal over the alternative of carrying byte ranges out of a custom
-        scanner and correlating them with decoded items, which is more machinery for a case that
-        arises only when an issuer uses a non-preferred CBOR length encoding. Tradeoff: if a real
-        issuer ever does, we refuse a credential that is arguably valid, and the fix is the
-        machinery we declined to build.
+        than guessed at. The structural CBOR pass records the byte ranges of tag-24-wrapped byte
+        strings once, and the decoder compares each reconstructed wrapper against that bounded set.
+        This retains the refusal for a non-preferred CBOR length encoding while removing a repeated
+        whole-response search that took 13 seconds for a two-megabyte periodic input before any
+        signature check. The accepted tradeoff is memory proportional to the number and combined
+        length of wrapped byte strings, already bounded by the two-megabyte response limit.
+    COSE algorithm authority is protected and certificate locations must agree = decision:
+      nid: 6szr7gmv
+      why: >
+        An algorithm in the unprotected COSE header is attacker-controlled metadata and cannot
+        authorize signature verification. Refuse it even if a protected algorithm is also present:
+        otherwise conflicting declarations could be interpreted differently by two verifiers. A
+        certificate chain may appear in either header under RFC 9360. Accept a protected-only or
+        unprotected-only chain, and accept identical copies in both locations, but refuse copies
+        with different certificate bytes before cryptographic work. Requiring unprotected-only
+        placement would reject a compliant issuer without improving verification; silently picking
+        one of two different chains would let the attacker choose which key a verifier uses.
+    COSE header maps must keep every declared entry = decision:
+      nid: 8fyp030h
+      why: >
+        Accepting a non-map unprotected header as empty gives a protected-chain credential an
+        invalid COSE shape that can pass verification. Likewise, Multipaz collapses duplicate
+        keys inside a protected-header byte string, so comparing only the resulting maps can miss
+        two different x5chain values. Require the unprotected header to be a map and compare the
+        protected map's declared entry count with its decoded count before choosing a certificate.
+        This costs one bounded scan of the protected bytes, but it prevents header ambiguity at
+        the precise point where those bytes select the verification key.
+    A signed MSO cannot hide duplicate digest keys in a decoder collapse = decision:
+      nid: 3n7j9zjy
+      why: >
+        Multipaz decodes a map with two equal keys into one entry, so a signed valueDigests map
+        with a repeated digest ID would let a verifier silently choose one of two commitments.
+        Compare the structural scan's declared entry count with the decoded tree after the issuer
+        signature verifies, and refuse a mismatch with its own code. Doing this before signature
+        verification would spend work interpreting untrusted MSO bytes and violate @lhzg44; doing
+        it after digest verification would already have trusted the collapsed commitment.
+    Unsupported COSE algorithms refuse before certificate parsing = decision:
+      nid: 95smkfn2
+      why: >
+        A protected algorithm outside the allowlist can be refused from its numeric label alone.
+        Parsing an attacker-supplied X.509 certificate first does unnecessary work and can replace
+        the meaningful algorithm refusal with a certificate-format refusal. Check the allowlist
+        before touching the certificate; a supported algorithm still requires that certificate and
+        a signature check. This is the cheap-authenticity-gate rule from the verification-cost
+        papers applied to the one check we can move without reading the untrusted MSO.
     A declared revocation mechanism is reported and not consulted = decision:
       id: mra4yp
       why: >
