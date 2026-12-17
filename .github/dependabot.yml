@@ -1,0 +1,19 @@
+# Routine version updates, monthly, with each ecosystem's bumps grouped into one pull request.
+# Security updates for packages with an advisory are separate and arrive as soon as one is
+# published; they are switched on in the repository settings, not here.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github_actions:
+        patterns: ["*"]
